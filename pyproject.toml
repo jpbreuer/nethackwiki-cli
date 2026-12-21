@@ -3,18 +3,30 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nethackwiki-cli"
-version = "0.5.0"
-description = "Search and read NetHackWiki offline from your terminal"
+name = "nhwiki"
+dynamic = ["version"]
+description = "Read NetHackWiki offline and track characters from your terminal"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = []
+keywords = ["nethack", "nethackwiki", "offline", "terminal"]
+classifiers = [
+	"Environment :: Console",
+	"Programming Language :: Python :: 3 :: Only",
+	"Topic :: Games/Entertainment :: Role-Playing",
+]
 
 [project.scripts]
 nhwiki = "nhwiki.cli:main"
 
 [project.urls]
 Repository = "https://github.com/jpbreuer/nethackwiki-cli"
+Issues = "https://github.com/jpbreuer/nethackwiki-cli/issues"
+Releases = "https://github.com/jpbreuer/nethackwiki-cli/releases"
 
 [tool.setuptools]
 packages = ["nhwiki"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "nhwiki.__version__"}

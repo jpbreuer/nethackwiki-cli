@@ -14,33 +14,63 @@ Base price 100 zm  ·  Weight 15  ·  Material cloth
 …
 ```
 
-## Get started
+## Install
 
-You need Python 3.9 or later with SQLite full-text search (FTS5).
-The reader uses the Python standard library.
+Choose one method. For a Python install, use Python 3.9 or later with SQLite
+full-text search (FTS5). The reader uses only the standard library.
+
+**pip**
+
+```sh
+python3 -m pip install nhwiki
+```
+
+If your Python is managed by your operating system, use a virtual environment,
+`pipx install nhwiki`, or Homebrew.
+
+**Homebrew on macOS or Linux**
+
+```sh
+brew tap jpbreuer/nhwiki https://github.com/jpbreuer/nethackwiki-cli.git
+brew install nhwiki
+```
+
+**First run**
+
+```sh
+nhwiki update
+nhwiki -i
+```
+
+The first command downloads and indexes the wiki. After that, start the reader
+with `nhwiki -i` even when you're offline. Press **?** for help or try
+`nhwiki --brief cockatrice` from the shell. If you already have a local wiki,
+you can skip the download. All installation methods use the same local wiki
+and character files by default.
+
+To upgrade, use `python3 -m pip install --upgrade nhwiki`, `pipx upgrade nhwiki`
+or `brew upgrade nhwiki` with the method you chose. If you installed a previous
+checkout as `nethackwiki-cli`, uninstall that package with the same package
+manager before installing `nhwiki`. Removing the app leaves your data in place.
+
+### Other ways to install
+
+Download the standalone `nhwiki` file from the
+[latest release](https://github.com/jpbreuer/nethackwiki-cli/releases/latest).
+On macOS or Linux, run `chmod +x nhwiki` and then `./nhwiki --help`. It uses
+the `python3` on your path. For offline pip installs, copy the release's
+`.whl` file to the other machine and run `python3 -m pip install --no-index`
+followed by its filename. See [Take it offline](#take-it-offline) for the wiki data.
+
+To run from source or build your own standalone copy, use the following commands.
 
 ```sh
 git clone https://github.com/jpbreuer/nethackwiki-cli.git
 cd nethackwiki-cli
-python3 -m nhwiki update
-python3 -m nhwiki --brief cockatrice
-```
-
-To install a single command on macOS or Linux, build the executable and put it
-in a directory on your shell's search path.
-
-```sh
+python3 -m nhwiki --help
 python3 build.py
-mkdir -p "$HOME/.local/bin"
-install -m 755 dist/nhwiki "$HOME/.local/bin/nhwiki"
-export PATH="$HOME/.local/bin:$PATH"
-nhwiki info
+./dist/nhwiki --version
 ```
-
-If your shell doesn't already include `~/.local/bin`, add the export line to
-your shell profile for future sessions. You can also install the project with
-`pipx install .` or `python3 -m pip install .` in a virtual environment.
-All of these commands use the same local wiki by default.
 
 ## Browse interactively
 
