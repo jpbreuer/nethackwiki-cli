@@ -16,19 +16,22 @@ Base price 100 zm  ·  Weight 15  ·  Material cloth
 
 ## Install
 
-Choose one method. For a Python install, use Python 3.9 or later with SQLite
-full-text search (FTS5). The reader uses only the standard library.
-
-**pip**
+Install [nhwiki from PyPI](https://pypi.org/project/nhwiki/), download the wiki
+once and open the reader.
 
 ```sh
-python3 -m pip install nhwiki
+pip install nhwiki
+nhwiki update
+nhwiki -i
 ```
+
+Use Python 3.9 or later with SQLite full-text search (FTS5).
+The reader uses only the standard library.
 
 If your Python is managed by your operating system, use a virtual environment,
 `pipx install nhwiki`, or Homebrew.
 
-**Homebrew on macOS or Linux**
+### Homebrew on macOS or Linux
 
 The second command lets Homebrew load the [nhwiki formula](https://github.com/jpbreuer/nethackwiki-cli/blob/main/Formula/nhwiki.rb).
 Skip it on versions before [Homebrew 6](https://docs.brew.sh/Tap-Trust).
@@ -39,14 +42,11 @@ brew trust --formula jpbreuer/nhwiki/nhwiki
 brew install nhwiki
 ```
 
-**First run**
+On your first install, run `nhwiki update` to download and index the wiki.
 
-```sh
-nhwiki update
-nhwiki -i
-```
+### Reading offline
 
-The first command downloads and indexes the wiki. After that, start the reader
+Start the reader
 with `nhwiki -i` even when you're offline. Press **?** for help or try
 `nhwiki --brief cockatrice` from the shell. If you already have a local wiki,
 you can skip the download. All installation methods use the same local wiki
