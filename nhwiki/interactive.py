@@ -1,14 +1,17 @@
 """Shared navigation and the plain prompt for terminals without cursor control."""
 
 import shutil
+import sqlite3
 import sys
 import textwrap
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
-from . import render, store
+from . import render, store, tracker
 from .find import Find
 from .guide import plain_help
+from .runs import Runs
 
 
 @dataclass
@@ -23,6 +26,8 @@ class View:
 	top: int = 0
 	focus: int = -1
 	find: Optional[Find] = None
+	target: str = ""
+	parent: Optional["View"] = None
 
 
 class Browser:
@@ -36,6 +41,22 @@ class Browser:
 		self.menu = None
 		self.past = []
 		self.future = []
+		self.runs = None
+		self.saved = set()
+		try:
+			self.refresh_bookmarks()
+		except (ValueError, OSError, sqlite3.Error):
+			# A missing or damaged character file must not block article access.
+			pass
+
+	def load_runs(self):
+		if self.runs is None:
+			wiki = Path(self.db.execute("PRAGMA database_list").fetchone()[2])
+			self.runs = Runs(tracker.state_path(wiki))
+		return self.runs
+
+	def refresh_bookmarks(self):
+		self.saved = set(self.load_runs().snapshot()["bookmarks"])
 
 	def visit(self, view):
 		# Menus are temporary. Following a link records the article underneath it.
@@ -47,7 +68,9 @@ class Browser:
 
 	def move(self, backward):
 		if backward and self.menu:
-			self.menu = None
+			self.menu = self.menu.parent
+			if self.menu and self.menu.kind == "tracker":
+				self.panel("tracker")
 			return
 		source, dest = (self.past, self.future) if backward else (self.future, self.past)
 		if not source:
@@ -77,10 +100,12 @@ class Browser:
 				if "#" in query and not follow:
 					raise ValueError(f"No section named '{anchor}'. Type sections to list headings.") from None
 				self.notify(f"Heading '{anchor}' is missing. Opening the full article.")
+				anchor = ""
 		if spans and text != body:
 			start = body.index(text)
 			spans = [(a - start, b - start, t) for a, b, t in spans if start <= a < b <= start + len(text)]
-		self.visit(View(title, self.article_lines(text), links, body=body, spans=tuple(spans)))
+		target = tracker.destination(title, body, anchor)
+		self.visit(View(title, self.article_lines(text), links, body=body, spans=tuple(spans), target=target))
 
 	def article_lines(self, text):
 		return render.wrap(text, self.width).splitlines() or ["No readable text in this article."]
@@ -130,9 +155,77 @@ class Browser:
 		if not number.isdecimal() or len(number) > 8 or not 1 <= int(number) <= len(view.choices):
 			raise ValueError(f"Choose a number from 1 to {len(view.choices)}.")
 		target = view.choices[int(number) - 1]
+		if view.kind == "tracker":
+			self.panel(target)
+			self.menu.parent = view
+			return
+		if view.kind in ("intrinsics", "characters"):
+			self.track("intrinsic" if view.kind == "intrinsics" else "character", target)
+			return
 		if view.kind == "sections":
 			target = self.current.title + "#" + target
 		self.open(target, follow=True)
+
+	def panel(self, kind):
+		data = tracker.panel(self.load_runs(), kind)
+		if kind == "bookmarks":
+			self.saved = set(data.choices)
+		elif kind == "tracker":
+			self.saved = set(data.data["bookmarks"])
+		view = View(data.title, data.lines, data.choices, kind)
+		if self.menu and self.menu.kind == kind:
+			view.focus = min(self.menu.focus, len(view.choices) - 1)
+			view.parent = self.menu.parent
+			view.top = self.menu.top
+			view.page = min(self.menu.page, (len(view.lines) - 1) // self.page_size(view))
+		self.menu = view
+
+	@property
+	def resetting(self):
+		return self.menu is not None and self.menu.kind == "reset"
+
+	def confirm_reset(self, answer):
+		if answer not in ("yes", "no", "back", "b"):
+			raise ValueError("Type yes to reset this character or no to cancel.")
+		name = self.menu.target
+		if answer != "yes":
+			self.menu = self.menu.parent
+			self.notify("Reset canceled.")
+			return
+		self.notify(tracker.change(self.runs, "reset", name))
+		self.saved.clear()
+		self.menu = self.current = None
+		self.past.clear()
+		self.future.clear()
+		self.panel("tracker")
+
+	def track(self, command, term):
+		runs = self.load_runs()
+		if command == "reset":
+			data = runs.snapshot()
+			lines = [f"Clear all run data for {runs.name}?", "",
+				f"This removes {len(data['bookmarks'])} bookmarks and {len(data['notes'])} notes.",
+				"All intrinsics, protection and the last prayer turn will be cleared.",
+				f"The new run will be named {term or runs.name}. Other characters stay saved.", "",
+				"Type yes and press Enter to reset, or no to cancel."]
+			self.menu = View("Confirm reset", lines, [], "reset", target=term, parent=self.menu)
+		elif command == "bookmarks" and term:
+			self.open(tracker.item(runs.snapshot()["bookmarks"], term, "bookmark"), follow=True)
+		elif not term and command in ("tracker", *tracker.PANELS):
+			self.panel(command)
+		else:
+			current = self.current.target if self.current else ""
+			self.notify(tracker.change(runs, command, term, db=self.db, current=current))
+			if command in ("new", "character", "bookmark", "unbookmark"):
+				self.refresh_bookmarks()
+			if command in ("new", "character"):
+				self.menu = None
+				if not self.current:
+					self.panel("tracker")
+			elif self.menu and self.menu.kind in ("tracker", *tracker.PANELS):
+				self.panel(self.menu.kind)
+			elif not self.current:
+				self.panel("tracker")
 
 	@property
 	def finding(self):
@@ -204,6 +297,8 @@ class Browser:
 		start = size * view.page
 		total = (len(view.lines) + size - 1) // size
 		label = f"{view.title}  ·  {view.page + 1}/{total}"
+		if view.kind == "article" and view.target in self.saved:
+			label += "  ·  ★ saved"
 		visible = view.lines[start:start + size]
 		if view.find:
 			label += "  ·  " + view.find.status
@@ -219,8 +314,12 @@ class Browser:
 			if view.choices:
 				lines.append(self.shortcuts(view, visible))
 			hint = ("n/N matches · clear" if view.find else "/ find") + " · links · sections · back · ? help · q"
+		elif self.resetting:
+			hint = "yes reset · no cancel · help · q"
+		elif view.kind == "intrinsics":
+			hint = "type a number to toggle · back · help · q"
 		else:
-			hint = "type a number to open · back · help · q"
+			hint = ("type a number to open · " if view.choices else "") + "back · help · q"
 		lines.append(("Enter for more · " if view.page + 1 < total else "") + hint)
 		print(render.clean("\n".join(lines)))
 
@@ -232,7 +331,11 @@ class Browser:
 		if command in ("help", "?", "--help") and not term:
 			self.help()
 			return True
-		if line in ("n", "N") and self.finding:
+		if self.resetting:
+			self.confirm_reset(line.strip().casefold())
+		elif tracker.handles(command, term):
+			self.track(command, term)
+		elif line in ("n", "N") and self.finding:
 			self.repeat(1 if line == "n" else -1)
 		elif command == "clear" and not term:
 			if self.finding:
@@ -273,7 +376,8 @@ class Browser:
 
 
 def initial_command(initial):
-	if initial != "help" and not initial.startswith(("search ", "titles ", "open ", "show ")):
+	commands = ("search ", "titles ", "open ", "show ", "bookmarks ")
+	if initial not in ("help", "tracker", *tracker.PANELS) and not initial.startswith(commands):
 		return "show " + initial
 	return initial
 
@@ -293,7 +397,7 @@ def session(db, initial, limit, plain=False):
 		except ImportError:
 			pass
 	browser = Browser(db, limit)
-	print("NetHackWiki · offline   |   search WORDS · open TITLE · links · back · help · q")
+	print("NetHackWiki · offline   |   search WORDS · open TITLE · tracker · back · help · q")
 	while True:
 		try:
 			if initial:
@@ -302,7 +406,7 @@ def session(db, initial, limit, plain=False):
 				line = input("nhwiki> ").strip()
 			if not browser.execute(line):
 				return 0
-		except ValueError as exc:
+		except (ValueError, sqlite3.Error, OSError) as exc:
 			print(render.clean(str(exc)))
 		except (EOFError, KeyboardInterrupt):
 			print()

@@ -2,6 +2,7 @@
 
 import curses
 import os
+import sqlite3
 
 from . import render
 from .guide import GUIDE
@@ -17,6 +18,9 @@ Type an article title or a command at the prompt below.
   bag of holding         Open an article
   search lizard stoning  Search the wiki
   titles wand of         Search titles and aliases
+  character Ada          Start or resume a character
+
+Ctrl+B saves this page. Ctrl+L lists bookmarks. Ctrl+R opens the tracker.
 
 Use ↑ and ↓ to select an underlined link or a result.
 Press Enter or → to follow it. Press ← to return.
@@ -148,10 +152,15 @@ class Terminal:
 			self.window.refresh()
 			return
 		r.resize(self.columns - 1, self.rows - 4)
+		r.show()  # A failed command may have dismissed a menu.
 		title = r.view.title if r.view else "Offline"
+		if r.view and r.view.kind == "article" and r.view.target in r.saved:
+			title = "★ " + title
 		if r.help_open:
 			title = f"Help {self.topic + 1}/{len(GUIDE)}  ·  {GUIDE[self.topic][0]}"
 		header = f" nhwiki  ·  {title}"
+		if r.runs and not r.help_open and (not r.view or r.view.kind in ("article", "results")):
+			header += f"  ·  {r.runs.name}"
 		position = ""
 		if r.view and not r.help_open:
 			total = len(r.layout.lines)
@@ -175,12 +184,21 @@ class Terminal:
 				status = f"↳ {r.selected.target}   ·   {r.view.focus + 1} of {len(r.layout.links)}"
 			else:
 				status = "No links on this screen"
-			if r.finding:
+			if r.resetting:
+				status = "Type yes to reset or no to cancel."
+				hint = "Enter confirm answer   Esc cancel"
+			elif r.view.kind == "intrinsics":
+				hint = "↑↓ select   Enter toggle   ← back   Ctrl+R tracker"
+			elif r.view.kind == "notes":
+				status = "note TEXT   ·   notes edit N TEXT   ·   notes delete N"
+				hint = "← back   Ctrl+R tracker   Space more"
+			elif r.finding:
 				status = r.finding.status + ("   ↳ " + r.selected.target if r.selected else "")
 				hint = "n/N matches   Esc clear   / find   ↑↓ links   ← back"
+			elif r.view.kind == "article":
+				hint = "↑↓ Enter  ← back  / find  Ctrl+B save  Ctrl+L list  Ctrl+R tracker"
 			else:
-				action = "/ find" if r.view.kind == "article" else "/ search"
-				hint = f"{action}   ↑↓ select   Enter/→ open   ← back   Space more   q quit"
+				hint = "/ search   ↑↓ select   Enter/→ open   ← back   Space more   q quit"
 		else:
 			status, hint = "NetHackWiki contributors", "Type a title or /search, then press Enter"
 		help_key = "F1" if self.command else "?"
@@ -214,6 +232,14 @@ class Terminal:
 		if key in (curses.KEY_F1, "\x07") or (key == "?" and not self.command):
 			r.help()
 			return True
+		if r.resetting and key == "\x1b":
+			self.command = ""
+			self.cursor = 0
+			return r.execute("no")
+		if not self.command and not r.resetting:
+			shortcut = {"\x02": "bookmark", "\x0c": "bookmarks", "\x12": "tracker"}.get(key)
+			if shortcut:
+				return r.execute(shortcut)
 		if not self.command and r.finding:
 			if key in ("n", "N"):
 				r.repeat(1 if key == "n" else -1)
@@ -273,7 +299,7 @@ def _loop(window, db, initial, limit):
 			terminal.draw()
 			if not terminal.key(get_key(window)):
 				return 0
-		except ValueError as exc:
+		except (ValueError, sqlite3.Error, OSError) as exc:
 			terminal.reader.notify(str(exc))
 		except (KeyboardInterrupt, EOFError):
 			return 0

@@ -28,6 +28,19 @@ class GuideTests(unittest.TestCase):
 				self.assertRegex(guide, rf"\b{key}\b")
 		self.assertIn("F1", CLI_HELP)
 
+	def test_character_help_in_each_mode(self):
+		pages = "\n".join(page for _, page in GUIDE)
+		for guide in (CLI_HELP, plain_help(), pages):
+			for command in ("tracker", "characters", "bookmarks", "unbookmark",
+					"notes edit", "notes delete", "intrinsics", "protection", "prayer", "reset"):
+				self.assertIn(command, guide)
+		for guide in (plain_help(), pages):
+			self.assertRegex(guide, r"\byes\b.*\bconfirm\b")
+			self.assertRegex(guide, r"\bno\b.*\bcancel")
+		self.assertIn("--yes", CLI_HELP)
+		for shortcut in ("Ctrl+B", "Ctrl+L", "Ctrl+R"):
+			self.assertIn(shortcut, pages)
+
 	def test_shell_examples_use_real_options(self):
 		parser = cli.parser()
 		help_text = "\n".join(page for _, page in GUIDE)

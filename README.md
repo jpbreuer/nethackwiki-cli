@@ -2,7 +2,8 @@
 
 Search and read [NetHackWiki](https://nethackwiki.com/) from a terminal, even
 when you're offline. Download the wiki once, then look up a monster, check a
-price, or open a Sokoban map while you play. The wiki contains spoilers.
+price, or open a Sokoban map while you play. Keep bookmarks, notes and a
+checklist of intrinsics for each character. The wiki contains spoilers.
 
 ```console
 $ nhwiki --brief BoH
@@ -48,8 +49,8 @@ directly with `nhwiki -i BoH`. The reader underlines links, highlights the
 current one and shows its destination above the prompt.
 
 **Press ? at an empty prompt or F1 at any time for help.** Use ←/→ to
-browse topics or press 1–6 to choose one. The menu covers article search,
-links, wiki search, shell commands and offline data. Use ↑/↓ to scroll.
+browse topics or press 1–9 to choose one. Topics 7–9 cover characters,
+bookmarks, notes and intrinsics. Use ↑/↓ to scroll.
 Esc returns to the same screen, even if you were partway through typing.
 In your shell, `nhwiki help` and `nhwiki --help` work without a database.
 
@@ -58,6 +59,9 @@ In your shell, `nhwiki help` and `nhwiki --help` work without a database.
 | / | Type text to find in the open article, then press Enter. |
 | n / N | Jump to the next or previous match while a find is active. |
 | ? or F1 | Open the help menu. F1 also works while editing. |
+| Ctrl+B | Bookmark the open article or section for this character. |
+| Ctrl+L | List this character's bookmarks. |
+| Ctrl+R | Open the character tracker. |
 | ↓ / ↑ | Select the next or previous link in reading order. |
 | Enter or → | Follow the selected link, result or menu item. |
 | ← or Backspace | Go back to the same text and selection. |
@@ -132,6 +136,96 @@ full-screen browsing. Until then, you may see names in place of symbols.
 
 Interactive sessions stay offline and keep navigation history in memory.
 Use `nhwiki -i -n 30` for up to 30 results per search instead of 10.
+
+## Keep track of a run
+
+You start as **Hero**. To keep separate runs, give each character a name.
+At the `nhwiki>` prompt, try these commands one line at a time.
+
+```text
+new Ada
+open BoH
+bookmark
+note Stash by the up stairs on Dlvl 4
+intrinsic fire on
+protection 3
+prayer 840
+tracker
+```
+
+Quit and reopen `nhwiki -i`. **Ctrl+L** lists Ada's bookmarks. Select
+*Bag of holding* with ↑/↓ and press Enter to open it. **Ctrl+R** opens
+the tracker. The same lists work in `--plain` mode by typing `bookmarks`
+or `tracker` and entering a number. While a find is active, press Esc
+before typing commands that start with n, such as `note` or `new`.
+To read a wiki page that shares a name with a command, use `open` before
+the title, for example `open Intrinsic speed` or `open New moon`.
+In your shell, use `nhwiki show New moon`.
+
+### Save and reopen pages
+
+Press **Ctrl+B** or type `bookmark` while reading an article or section.
+A ★ next to the title marks a saved page. You can also save a page by
+name, such as `bookmark BoH#Explosion`.
+Saving `BoH` and `Bag of holding` gives you one bookmark. A section
+of that page gets its own bookmark. Run `nhwiki -i bookmarks` to open
+that list directly when you start the reader.
+Use `bookmarks` to see the numbers, `bookmarks 2` to open the second
+bookmark and `unbookmark 2` to remove it. To remove the page you're
+reading, type `unbookmark`.
+
+### Record notes and intrinsics
+
+Like the [web tracker](https://jpbreuer.com/games/nethack/), nhwiki lets
+you record changes by hand. It saves your entries locally. It doesn't
+read your game or sync with the browser.
+
+| At the prompt | Action |
+| --- | --- |
+| `note TEXT` | Add a note. |
+| `notes` | List numbered notes for this character. |
+| `notes edit 1 Stash on Dlvl 5` | Replace the first note. |
+| `notes delete 1` | Delete the first note. |
+| `intrinsics` | Select one of 13 intrinsics with ↑/↓ and press Enter to check or uncheck it. A number also works. |
+| `intrinsic fire` | Toggle fire resistance. Use the full name or enough letters to identify it. |
+| `intrinsic fire on`, `intrinsic fire off` | Set or clear a check mark explicitly. |
+| `protection 3`, `protection clear` | Set or clear the protection bonus. |
+| `prayer 840`, `prayer clear` | Set or clear the last prayer turn. |
+
+### Switch characters or start over
+
+Use `characters` to pick a saved character, or `character Ada` to switch
+by name. If Ada doesn't exist yet, `character Ada` creates a new run.
+Use `new Bea` to start a separate run. It requires an unused name and
+keeps Ada's data.
+The last character you chose opens the next time you run nhwiki.
+If you have two readers open, switching characters in one leaves the
+other on its original character.
+
+**To erase the active run**, type `reset`. Check the name before typing
+`yes` and pressing Enter. Type `no` to cancel, or press Esc in the
+full-screen reader. Use `reset Cleo` to give the cleared run an unused name.
+Reset removes that run's bookmarks, notes, check marks, protection bonus
+and last prayer turn. Other characters and the wiki stay intact.
+
+### Use the tracker from your shell
+
+Prefix a command with `nhwiki`. Supply a title when saving a bookmark
+and a number when removing one. A shell reset requires `--yes`.
+
+```sh
+nhwiki bookmark 'BoH#Explosion'
+nhwiki bookmarks
+nhwiki bookmarks 1
+nhwiki note 'Shop on Dlvl 7'
+nhwiki --json tracker
+```
+
+All characters share one local file beside the wiki. Its name is the
+wiki filename with `.runs.sqlite3` appended, usually
+`~/.local/share/nhwiki/wiki.sqlite3.runs.sqlite3`. A wiki update leaves
+this file alone. Set `NHWIKI_STATE` to a separate file path to use the
+same characters with different wiki copies.
 
 ## Find an answer
 

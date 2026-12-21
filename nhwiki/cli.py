@@ -9,12 +9,13 @@ import subprocess
 import sys
 import textwrap
 import zlib
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 from urllib.parse import quote
 
-from . import __version__, render, store
+from . import __version__, render, store, tracker
 from .guide import CLI_HELP
+from .runs import Runs
 
 
 def default_path():
@@ -23,7 +24,7 @@ def default_path():
 
 
 def parser():
-	p = argparse.ArgumentParser(prog="nhwiki", usage="nhwiki [options] COMMAND or TITLE ...",
+	p = argparse.ArgumentParser(prog="nhwiki", allow_abbrev=False, usage="nhwiki [options] COMMAND or TITLE ...",
 		description="Read NetHackWiki offline.\n\n" + CLI_HELP,
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	p.add_argument("words", nargs="*", help=argparse.SUPPRESS)
@@ -35,6 +36,7 @@ def parser():
 	mode.add_argument("--links", action="store_true", help="list internal links in reading order")
 	mode.add_argument("--raw", action="store_true", help="show the original wiki markup")
 	p.add_argument("-n", "--limit", type=int, default=10, help="maximum results (default 10)")
+	p.add_argument("--yes", action="store_true", help="confirm clearing this character with reset")
 	p.add_argument("--json", action="store_true", help="output JSON for scripts")
 	p.add_argument("--plain", action="store_true", help="use the line prompt in interactive mode")
 	p.add_argument("--no-pager", action="store_true", help="print directly to the terminal")
@@ -69,7 +71,7 @@ def info(args, metadata):
 	)))
 
 
-def article(args, db, query, width):
+def article(args, db, query, width, *, saved=False):
 	row, body, links, anchor = store.lookup(db, query)
 	title = row["title"]
 	url = "https://nethackwiki.com/wiki/" + quote(title.replace(" ", "_"), safe="/()'")
@@ -96,7 +98,7 @@ def article(args, db, query, width):
 		try:
 			body = render.select(body, section)
 		except ValueError:
-			if args.section or "#" in query:
+			if args.section or ("#" in query and not saved):
 				raise
 			# A redirect may still point to a heading that editors have renamed.
 			print(render.clean(f"nhwiki: '{section}' is missing. Showing all of '{title}'."), file=sys.stderr)
@@ -124,12 +126,37 @@ def results(args, db, command, query, width):
 	return 0 if items else 1
 
 
+def track(args, command, term):
+	if command == "reset" and not args.yes:
+		raise ValueError("Use nhwiki -i and type reset to review the active run, or confirm with nhwiki reset --yes.")
+	runs = Runs(tracker.state_path(args.db))
+	if command == "bookmarks" and term:
+		target = tracker.item(runs.snapshot()["bookmarks"], term, "bookmark")
+		with closing(store.connect(args.db)) as db:
+			article(args, db, target, output_width(), saved=True)
+	elif not term and command in ("tracker", *tracker.PANELS):
+		panel = tracker.panel(runs, command)
+		display(args, panel.data, "\n".join([panel.title, *panel.lines]))
+	else:
+		needs_wiki = term and (command == "bookmark" or (command == "unbookmark" and not term.isdecimal()))
+		with closing(store.connect(args.db)) if needs_wiki else nullcontext() as db:
+			message = tracker.change(runs, command, term, db=db)
+		display(args, runs.snapshot() if args.json else None, message)
+	return 0
+
+
+def output_width():
+	return max(32, min(96, shutil.get_terminal_size().columns - 1)) if sys.stdout.isatty() else 80
+
+
 def run(args, p):
 	if not 1 <= args.limit <= 1000:
 		p.error("Choose a result limit between 1 and 1000.")
 	if args.words[:1] == ["interactive"]:
 		args.interactive = True
 		args.words = args.words[1:]
+	if args.yes and (args.interactive or args.words[:1] != ["reset"]):
+		p.error("Use --yes only with the reset command.")
 	if args.interactive:
 		if args.json or args.brief or args.section is not None or args.sections or args.links or args.raw:
 			p.error("Interactive mode uses its own display. Omit --json and article options.")
@@ -141,9 +168,17 @@ def run(args, p):
 		return 0
 	args.db = args.db.expanduser()
 	word, *rest = args.words
+	term = " ".join(rest).strip()
+	article_options = args.brief or args.section is not None or args.sections or args.raw or args.links
+	if args.section is not None and not args.section.strip():
+		p.error("Enter a section heading.")
+	if args.yes and article_options:
+		p.error("Omit article options when confirming a reset.")
+	if tracker.handles(word, term) and (not article_options or (word == "bookmarks" and term)):
+		return track(args, word, term)
 	if word not in ("info", "update", "titles", "search", "show"):
 		word, rest = "show", args.words
-	if word != "show" and (args.brief or args.section is not None or args.sections or args.raw or args.links):
+	if word != "show" and article_options:
 		p.error("Use article options with a page title.")
 	if word == "update":
 		if len(rest) > 1:
@@ -158,9 +193,7 @@ def run(args, p):
 	query = " ".join(rest).strip()
 	if word != "info" and not query:
 		p.error(f"{word} needs a title or search terms.")
-	if args.section is not None and not args.section.strip():
-		p.error("Enter a section heading.")
-	width = max(32, min(96, shutil.get_terminal_size().columns - 1)) if sys.stdout.isatty() else 80
+	width = output_width()
 	with closing(store.connect(args.db)) as db:
 		if word == "info":
 			info(args, dict(db.execute("SELECT * FROM metadata")))

@@ -12,6 +12,25 @@ Try nhwiki -i BoH to open Bag of holding. Press F1 or ? for help.
   ↑/↓ select a link       Enter opens it and ← goes back
   /explosion then Enter   Find here, then n for next or N for previous
   search lizard stoning   Search the whole wiki from any article
+  Ctrl+B saves a page     Ctrl+L lists bookmarks, Ctrl+R opens the tracker
+
+nhwiki saves changes locally and remembers your last character.
+  nhwiki tracker           Check the active character (initially Hero)
+  nhwiki characters        List characters
+  nhwiki character NAME    Switch to a character or create one
+  nhwiki new NAME          Start a separate run with an unused name
+  nhwiki bookmark TITLE    Save an article or a 'Title#Section'
+  nhwiki bookmarks [N]     List bookmarks or open number N
+  nhwiki unbookmark N      Remove bookmark N
+  nhwiki note TEXT         Add a note
+  nhwiki notes             List notes. Use notes edit N TEXT or notes delete N.
+  nhwiki intrinsics        Show the checklist
+  nhwiki intrinsic fire    Toggle fire resistance. Add on or off to set it.
+  nhwiki protection N      Record the bonus. Use clear to unset it.
+  nhwiki prayer TURN       Record your last prayer. Use clear to unset it.
+
+Reset erases the active character's data. Run nhwiki -i and type reset
+to review before confirming. In the shell, nhwiki reset requires --yes.
 
 More examples
   nhwiki --brief cockatrice
@@ -42,6 +61,28 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
   back or b / forward  Return to a previous view or revisit it
   show                 Redraw the current screen
   help or ? / q        Show this help / quit
+
+Each character keeps its own bookmarks, notes and tracker.
+  tracker              See the current character and choose a list
+  character NAME       Switch to a character or create one
+  characters           List characters. Type a number to switch.
+  new NAME             Keep this run and start another with a new name
+  bookmark             Save the open article or section
+  bookmark TITLE       Save a page by name, e.g. bookmark BoH
+  bookmarks            List saved pages. Type a number to open one.
+  unbookmark [N]       Remove bookmark N or the current page
+  note TEXT            Add a note
+  notes                Read your numbered notes
+  notes edit N TEXT    Replace note N
+  notes delete N       Delete note N
+  intrinsics           Type a number to check or uncheck an intrinsic
+  intrinsic fire on    Mark fire resistance. Use off to unmark it.
+  protection N         Set the protection bonus
+  prayer TURN          Record the last prayer turn
+  reset [NEW NAME]     Erase only this run. Type yes to confirm or no to cancel.
+
+Use protection clear or prayer clear to unset a number. Changes are
+saved locally. You return to the last character when you reopen nhwiki.
 
 Outside an article, /WORDS searches the wiki. Use open for a title
 like Search or a number. Run nhwiki --help in your shell for options."""
@@ -125,21 +166,66 @@ uncompressed XML. Use the current-pages export from NetHackWiki.
 For scripts, add --json to get structured output. For example,
 nhwiki --json search lizard stoning -n 5 returns up to five results.
 Use nhwiki -i -n 30 for up to 30 results per interactive search."""),
+	("Characters and reset", """\
+Every character has separate bookmarks, notes and intrinsics.
+You start as Hero. nhwiki saves changes locally as you make them.
+
+  Ctrl+R or tracker    Check the active character and open a list
+  new Ada              Keep this run and start one named Ada
+  characters           Choose a character with ↑/↓ and Enter
+  character Ada        Return to Ada, or create Ada if missing
+
+The last character opens next time. Use new with an unused name
+to keep the previous run. Press Esc to end a find before typing new.
+
+To erase this run, type reset and press Enter. Check the character
+name, then type yes and press Enter to confirm. Esc or no cancels.
+Use reset Bea to give the cleared run a new name. Other characters
+and the offline wiki stay intact."""),
+	("Bookmarks", """\
+Open an article or section and press Ctrl+B to save it.
+Press Ctrl+L to list this character's bookmarks, even after a restart.
+Use ↑/↓ and Enter to open one. Press ← to go back.
+
+You can also type these commands and press Enter.
+
+  bookmark                Save the article or section you are reading
+  bookmark BoH            Save Bag of holding by name
+  bookmark BoH#Explosion  Save just this section
+  bookmarks               List the saved pages
+  bookmarks 2             Open the second bookmark
+  unbookmark              Remove the open page from bookmarks
+  unbookmark 2            Remove the second bookmark
+
+In your shell, try nhwiki bookmarks or nhwiki bookmarks 1."""),
+	("Notes and intrinsics", """\
+Track your run by hand. Press Esc to end a find before typing note.
+
+  note Stash on Dlvl 4       Add a note for this character
+  notes                      List numbered notes
+  notes edit 1 Stash moved   Replace note 1
+  notes delete 1             Delete note 1
+
+Type intrinsics and press Enter. Use ↑/↓ to choose an item and
+Enter to check or uncheck it. Or type a number and press Enter.
+
+  intrinsic fire             Toggle fire resistance
+  intrinsic fire on          Mark it. Use off to unmark it.
+  protection 3               Set your protection bonus
+  prayer 840                 Record the turn of your last prayer
+Use prayer clear or protection clear to unset either number."""),
 )
 
 _INDEX = "\n".join(f"  {number}  {title}" for number, (title, _) in enumerate(_TOPICS, 2))
 GUIDE = (
 	("Start here", f"""\
-Type a title such as bag of holding and press Enter.
-Use ↑/↓ to select a link, Enter to open it and ← to go back.
-Try /explosion and Enter, then n or N to jump between matches.
+Type BoH and press Enter. Use ↑/↓ to pick a link, Enter to open it
+and ← to go back. Try /explosion, Enter, then n or N for more hits.
 Use search WORDS for the whole wiki. Type q and Enter to quit.
+Press a number for a topic or ←/→ to change topics.
 
-Press a number to choose a topic or ←/→ to change topics.
   1  Start here
 {_INDEX}
-
-Use ↑/↓ or Page Up/Down to scroll. Esc, ? or F1 closes help.
-Press F1 even while typing, or ? at an empty prompt, to reopen it."""),
+↑/↓ scroll. Esc closes help. F1 opens help even while typing."""),
 	*_TOPICS,
 )
