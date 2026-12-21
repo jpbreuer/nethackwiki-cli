@@ -43,8 +43,27 @@ All of these commands use the same local wiki by default.
 
 ## Browse interactively
 
-Start with `nhwiki -i` or `nhwiki interactive`. You can also start on an
-article with `nhwiki -i Lizard`. Existing databases work without an update.
+Start with `nhwiki -i` or `nhwiki interactive`. You can also open an article
+directly with `nhwiki -i BoH`. The reader underlines links, highlights the
+current one and shows its destination above the prompt.
+
+| Key | Action when the prompt is empty |
+| --- | --- |
+| ↓ / ↑ | Select the next or previous link in reading order. |
+| Enter or → | Follow the selected link, result or menu item. |
+| ← or Backspace | Go back to the same text and selection. |
+| Tab / Shift-Tab | Move to the next or previous link. |
+| Space or Page Down / Page Up | Scroll by a screen. |
+| Home / End | Jump to the top or bottom. |
+| Esc | Clear the command or dismiss help. |
+| Ctrl+D | Quit. |
+
+For example, run `nhwiki -i BoH` and press ↓ twice to highlight “magical”.
+Enter opens *Magical item*. Press ← to return to the same word in *Bag of
+holding*. On screens without a link, Enter moves down a screen.
+
+You can still type commands directly. While editing, ← and → move the
+cursor and Enter runs the command.
 
 Try this sequence at the `nhwiki>` prompt. Enter one line at a time.
 
@@ -69,12 +88,21 @@ in the article. The next returns to your search results.
 | `links` or `links dragon` | List links from the article, optionally filtered by title. |
 | `1`, `2`, … | Follow a number on screen. Use `open 1` for the actual title “1”. |
 | `sections` or `section Strategy` | Choose a heading or jump to it by name. |
-| Enter or `next`, `prev` | Read the next or previous screen. |
+| `next`, `prev` | Read the next or previous screen. |
 | `back` or `b`, `forward` | Retrace your steps. Back also closes an open menu. |
 | `show`, `help`, `q` | Redraw the screen, show commands, or quit. |
 
-The reader shows a few numbered link shortcuts below each screen of text.
-Use `links` for the complete list. A filtered list has its own numbers.
+Use `links` to see the numbered list of distinct links across the article.
+Filtered lists have their own numbers. The position beside a highlighted
+link counts occurrences in the displayed text, including repeated links.
+A link that wraps onto another line still takes one keypress to move past.
+
+Use `nhwiki -i --plain` for the original line prompt with numbered shortcuts
+and Enter to page down. The reader also uses this prompt for pipes and
+terminals without cursor support or Python's `curses` module. Old databases
+work offline. Their next `nhwiki update` saves monster symbols for
+full-screen browsing. Until then, you may see names in place of symbols.
+
 Interactive sessions stay offline and keep navigation history in memory.
 Use `nhwiki -i -n 30` for up to 30 results per search instead of 10.
 

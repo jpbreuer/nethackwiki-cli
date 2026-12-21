@@ -1,4 +1,4 @@
-"""Offline, line-oriented browser with session-local navigation history."""
+"""Shared navigation and the plain prompt for terminals without cursor control."""
 
 import shutil
 import sys
@@ -30,6 +30,9 @@ class View:
 	kind: str = "article"
 	body: str = ""
 	page: int = 0
+	spans: tuple = ()
+	top: int = 0
+	focus: int = -1
 
 
 class Browser:
@@ -63,9 +66,19 @@ class Browser:
 		self.current = source.pop()
 		self.menu = None
 
+	def article_text(self, row, body):
+		return body, ()
+
+	def notify(self, message):
+		print(render.clean(message))
+
+	def help(self):
+		print(HELP)
+
 	def open(self, query, *, follow=False):
 		row, body, links, anchor = store.lookup(self.db, query)
 		title = row["title"]
+		body, spans = self.article_text(row, body)
 		text = body
 		if anchor:
 			try:
@@ -73,9 +86,14 @@ class Browser:
 			except ValueError:
 				if "#" in query and not follow:
 					raise ValueError(f"No section named '{anchor}'. Type sections to list headings.") from None
-				print(render.clean(f"Heading '{anchor}' is missing. Opening the full article."))
-		lines = render.wrap(text, self.width).splitlines() or ["No readable text in this article."]
-		self.visit(View(title, lines, links, body=body))
+				self.notify(f"Heading '{anchor}' is missing. Opening the full article.")
+		if spans and text != body:
+			start = body.index(text)
+			spans = [(a - start, b - start, t) for a, b, t in spans if start <= a < b <= start + len(text)]
+		self.visit(View(title, self.article_lines(text), links, body=body, spans=tuple(spans)))
+
+	def article_lines(self, text):
+		return render.wrap(text, self.width).splitlines() or ["No readable text in this article."]
 
 	def search(self, command, term):
 		if not term:
@@ -177,7 +195,7 @@ class Browser:
 		if command in ("quit", "q", "exit") and not term:
 			return False
 		if command in ("help", "?") and not term:
-			print(HELP)
+			self.help()
 			return True
 		if command in ("back", "b", "forward", "f") and not term:
 			self.move(command in ("back", "b"))
@@ -209,7 +227,21 @@ class Browser:
 		return True
 
 
-def session(db, initial, limit):
+def initial_command(initial):
+	if not initial.startswith(("search ", "titles ", "open ", "show ")):
+		return "show " + initial
+	return initial
+
+
+def session(db, initial, limit, plain=False):
+	if not plain and sys.stdin.isatty() and sys.stdout.isatty():
+		try:
+			from . import screen
+		except ImportError:
+			pass  # Some Python builds omit curses.
+		else:
+			if screen.available():
+				return screen.run(db, initial, limit)
 	if sys.stdin.isatty():
 		try:
 			import readline  # Enable line editing and command history where available.
@@ -220,9 +252,7 @@ def session(db, initial, limit):
 	while True:
 		try:
 			if initial:
-				line, initial = initial, ""
-				if not line.startswith(("search ", "titles ", "open ", "show ")):
-					line = "show " + line
+				line, initial = initial_command(initial), ""
 			else:
 				line = input("nhwiki> ").strip()
 			if not browser.execute(line):

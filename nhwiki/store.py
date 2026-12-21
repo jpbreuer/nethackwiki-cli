@@ -26,6 +26,7 @@ def create(db):
 			redirect TEXT NOT NULL, revision TEXT, timestamp TEXT, source BLOB, namespace INTEGER
 		);
 		CREATE INDEX by_name ON pages(folded);
+		CREATE TABLE symbols(name TEXT PRIMARY KEY, value TEXT);
 	""")
 	try:
 		db.execute("CREATE VIRTUAL TABLE articles USING fts5(title, body, links UNINDEXED)")
@@ -69,6 +70,8 @@ def finish(db, metadata, symbols=None, progress=print):
 	sources = db.execute("SELECT count(source) FROM pages WHERE namespace = 100").fetchone()[0]
 	if not count:
 		raise ValueError("No articles found in this dump.")
+	if symbols:
+		db.executemany("INSERT INTO symbols VALUES(?, ?)", symbols.items())
 	progress(f"Formatting and indexing {count:,} articles…")
 	rows = db.execute("SELECT id, title, source FROM pages WHERE namespace = 0 AND source IS NOT NULL")
 	for i, (page_id, title, data) in enumerate(rows, 1):
@@ -81,6 +84,13 @@ def finish(db, metadata, symbols=None, progress=print):
 	metadata.update(articles=str(count), redirects=str(total - count), sources=str(sources))
 	db.executemany("INSERT INTO metadata VALUES(?, ?)", metadata.items())
 	return metadata
+
+
+def symbols(db):
+	"""Snapshots before 0.3 stored the rendered pages but no separate glyph map."""
+	if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='symbols'").fetchone():
+		return {}
+	return dict(db.execute("SELECT name, value FROM symbols"))
 
 
 def titles(db, query, limit):

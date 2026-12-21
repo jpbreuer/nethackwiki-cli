@@ -16,7 +16,7 @@ from urllib.parse import quote
 from . import __version__, render, store
 
 HELP = """\
-  nhwiki -i [TITLE]          Browse, search and follow links in one session
+  nhwiki -i [TITLE]          Select links with ↑/↓, open with Enter, go back with ←
   nhwiki update [FILE]       Download the wiki, or import a local XML or XML.gz
   nhwiki info                Show the snapshot date, size and location
   nhwiki TITLE ...           Read a page, following redirects
@@ -52,6 +52,7 @@ def parser():
 	mode.add_argument("--raw", action="store_true", help="show the original wiki markup")
 	p.add_argument("-n", "--limit", type=int, default=10, help="maximum results (default 10)")
 	p.add_argument("--json", action="store_true", help="output JSON for scripts")
+	p.add_argument("--plain", action="store_true", help="use the line prompt in interactive mode")
 	p.add_argument("--no-pager", action="store_true", help="print directly to the terminal")
 	p.add_argument("--db", type=Path, default=default_path(), help="database path (or set NHWIKI_DB)")
 	p.add_argument("--version", action="version", version="%(prog)s " + __version__)
@@ -150,7 +151,7 @@ def run(args, p):
 			p.error("Interactive mode uses its own display. Omit --json and article options.")
 		from .interactive import session
 		with closing(store.connect(args.db.expanduser())) as db:
-			return session(db, " ".join(args.words).strip(), args.limit)
+			return session(db, " ".join(args.words).strip(), args.limit, args.plain)
 	if not args.words:
 		p.print_help()
 		return 0

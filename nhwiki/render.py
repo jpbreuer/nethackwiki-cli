@@ -9,6 +9,9 @@ from . import templates
 HEADING = re.compile(r"^(#{2,6}) (.+)$", re.M)
 BLOCK = re.compile(r"<(replacecharsblock|pre|nowiki)\b[^>]*>(.*?)</\1>", re.I | re.S)
 LINK = re.compile(r"\[\[([^\[\]\n]+)\]\]")
+# clean() removes these control characters from the input. They mark actual
+# wiki links until the last formatting step, even if two labels are identical.
+MARKER = re.compile(r"\x01([0-9]+)\x02|\x03")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 TAGS = re.compile(
 	r"</?(?:span|div|font|center|strong|b|i|u|s|small|big|tt|code|var|sub|sup|onlyinclude|"
@@ -53,10 +56,11 @@ def _table(text):
 	widths = {}
 	for row in rows:
 		for i, cell in enumerate(row):
-			widths[i] = min(36, max(widths.get(i, 0), len(cell)))
+			widths[i] = min(36, max(widths.get(i, 0), len(MARKER.sub("", cell))))
 	lines = [caption] if caption else []
 	for row in rows:
-		lines.append("    " + " | ".join(v.ljust(widths[i]) for i, v in enumerate(row)).rstrip())
+		cells = (v + " " * (widths[i] - len(MARKER.sub("", v))) for i, v in enumerate(row))
+		lines.append("    " + " | ".join(cells).rstrip())
 	return lines
 
 
@@ -90,6 +94,36 @@ def _lines(text):
 
 def render(raw, symbols=None):
 	"""Return text with Markdown headings, plus internal links in reading order."""
+	return _render(raw, symbols, None)
+
+
+def inline(raw, symbols=None):
+	"""Return text and each (start, end, target) using Python string offsets."""
+	return _render(raw, symbols, [])
+
+
+def _spans(text, targets):
+	"""Resolve markers after labels, tables and headings have been formatted."""
+	parts, spans = [], []
+	last = offset = 0
+	start = None
+	for marker in MARKER.finditer(text):
+		part = clean(text[last:marker.start()])
+		parts.append(part)
+		offset += len(part)
+		last = marker.end()
+		if marker[1]:
+			start = offset
+			target = targets[int(marker[1])]
+		elif start is not None:
+			if offset > start:
+				spans.append((start, offset, target))
+			start = None
+	parts.append(clean(text[last:]))
+	return "".join(parts), spans
+
+
+def _render(raw, symbols, targets):
 	blocks, links = [], {}
 
 	def protect(match):
@@ -110,7 +144,13 @@ def render(raw, symbols=None):
 			return ""
 		if target and not target.startswith("#") and ":" not in target:
 			links.setdefault(target.casefold(), target)
-		return label.strip() or target
+		label = label.strip() or target
+		if targets is not None and target and "\x01" not in label:
+			page = target.partition("#")[0]
+			if ":" not in page or page.casefold().startswith("source:"):
+				targets.append(clean(html.unescape(target)))
+				return f"\x01{len(targets) - 1}\x02{label}\x03"
+		return label
 
 	text = re.sub(r"<!--.*?-->", "", clean(raw), flags=re.S)
 	text = BLOCK.sub(protect, text)
@@ -134,13 +174,25 @@ def render(raw, symbols=None):
 	text = "\n".join(_lines(text))
 	text = re.sub("\x00([0-9]+)\x00", lambda m: blocks[int(m[1])], text)
 	text = re.sub(r"(?mi)^## References[ \t]*\n*(?=^## |\Z)", "", text)
-	return clean(re.sub(r"\n{3,}", "\n\n", text)).strip("\n"), list(links.values())
+	text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
+	if targets is not None:
+		return _spans(text, targets)
+	return clean(text), list(links.values())
 
 
 def render_source(raw):
 	"""Keep code literal, including C operators, strings and preprocessor directives."""
+	return _source(raw, None, render)
+
+
+def inline_source(raw, symbols=None):
+	"""Make links in the source introduction selectable without parsing code."""
+	return _source(raw, symbols, inline)
+
+
+def _source(raw, symbols, renderer):
 	parts = re.split(r'(?m)(?=^[ \t]*<span id="line\d+">)', raw, maxsplit=1)
-	preamble, links = render(parts[0].replace("__MIXEDSYNTAXHIGHLIGHT__", ""))
+	preamble, links = renderer(parts[0].replace("__MIXEDSYNTAXHIGHLIGHT__", ""), symbols)
 	if len(parts) == 1:
 		return preamble, links
 	listing = re.sub(r'(?m)^[ \t]*<span id="line\d+">(.*)</span>[ \t]*$', r'    \1', parts[1])
