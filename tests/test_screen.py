@@ -70,6 +70,67 @@ class ScreenTests(unittest.TestCase):
 				self.assertEqual(screen.get_key(self.window), expected)
 				self.window.timeout.assert_called_with(-1)
 
+	def test_find_keys_are_immediate_and_preserve_a_link_target(self):
+		self.type_command("FW")
+		self.type_command("/.")
+		self.ui.key("N")
+		self.assertEqual(self.reader.finding.index, 4)
+		self.ui.key("n")
+		self.assertEqual(self.reader.finding.index, 0)
+		self.assertEqual(self.ui.command, "")
+		self.ui.draw()
+		writes = [call.args for call in self.window.addstr.call_args_list]
+		self.assertTrue(any("Match 1 of 5" in text for _, _, text, _ in writes))
+		self.assertTrue(any(text == "." and style & curses.A_REVERSE for _, _, text, style in writes))
+		self.type_command("/bats")
+		self.ui.key("\r")
+		self.assertEqual(self.reader.view.title, "Frost bat")
+		self.ui.key(curses.KEY_LEFT)
+		self.assertEqual(self.reader.finding.query, "bats")
+		self.ui.key("\x1b")
+		self.assertIsNone(self.reader.finding)
+		self.assertEqual(self.reader.selected.target, "frost bat")
+
+	def test_help_from_each_view_and_while_editing(self):
+		for command in ("", "search wand", "FW", "/bats", "sections", "links"):
+			if command:
+				self.type_command(command)
+			current = self.reader.view
+			self.ui.key("?")
+			self.assertTrue(self.reader.help_open)
+			self.ui.key("2")
+			self.assertEqual(self.ui.topic, 1)
+			self.ui.key(curses.KEY_RIGHT)
+			self.assertEqual(self.ui.topic, 2)
+			self.ui.key(curses.KEY_LEFT)
+			self.ui.key(curses.KEY_DOWN)
+			self.assertEqual(self.ui.help_top, 1)
+			self.ui.key("\x1b")
+			self.assertFalse(self.reader.help_open)
+			self.assertIs(self.reader.view, current)
+		self.ui.key(curses.KEY_LEFT)
+		for char in "/test":
+			self.ui.key(char)
+		self.ui.key(curses.KEY_LEFT)
+		self.ui.key(curses.KEY_F1)
+		self.assertTrue(self.reader.help_open)
+		self.ui.key(curses.KEY_F1)
+		self.assertEqual((self.ui.command, self.ui.cursor), ("/test", 4))
+		self.assertEqual(self.reader.finding.query, "bats")
+
+	def test_help_shortcut_visible_on_narrow_screens(self):
+		self.window.getmaxyx.return_value = (12, 32)
+		for command in ("", "FW", "/bats", "links"):
+			if command:
+				self.type_command(command)
+			self.window.reset_mock()
+			self.ui.draw()
+			hints = [c.args[2] for c in self.window.addstr.call_args_list if c.args[0] == 10]
+			self.assertIn("? help", hints[0])
+		self.ui.key("x")
+		self.ui.draw()
+		self.assertTrue(any("F1 help" in c.args[2] for c in self.window.addstr.call_args_list))
+
 	def test_legacy_symbol_fallback(self):
 		import sqlite3
 		from contextlib import closing

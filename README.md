@@ -47,15 +47,24 @@ Start with `nhwiki -i` or `nhwiki interactive`. You can also open an article
 directly with `nhwiki -i BoH`. The reader underlines links, highlights the
 current one and shows its destination above the prompt.
 
+**Press ? at an empty prompt or F1 at any time for help.** Use ←/→ to
+browse topics or press 1–6 to choose one. The menu covers article search,
+links, wiki search, shell commands and offline data. Use ↑/↓ to scroll.
+Esc returns to the same screen, even if you were partway through typing.
+In your shell, `nhwiki help` and `nhwiki --help` work without a database.
+
 | Key | Action when the prompt is empty |
 | --- | --- |
+| / | Type text to find in the open article, then press Enter. |
+| n / N | Jump to the next or previous match while a find is active. |
+| ? or F1 | Open the help menu. F1 also works while editing. |
 | ↓ / ↑ | Select the next or previous link in reading order. |
 | Enter or → | Follow the selected link, result or menu item. |
 | ← or Backspace | Go back to the same text and selection. |
 | Tab / Shift-Tab | Move to the next or previous link. |
 | Space or Page Down / Page Up | Scroll by a screen. |
 | Home / End | Jump to the top or bottom. |
-| Esc | Clear the command or dismiss help. |
+| Esc | Dismiss help, cancel typing or clear search highlights. |
 | Ctrl+D | Quit. |
 
 For example, run `nhwiki -i BoH` and press ↓ twice to highlight “magical”.
@@ -64,6 +73,21 @@ holding*. On screens without a link, Enter moves down a screen.
 
 You can still type commands directly. While editing, ← and → move the
 cursor and Enter runs the command.
+
+### Find text on the page
+
+Open `nhwiki -i BoH`, type `/explosion` and press Enter. The reader
+highlights matches and shows your position, such as “Match 1 of 19”.
+Press `n` or `N` without Enter. Both directions wrap at the ends.
+The search starts at the top of the current screen, ignores case and
+treats punctuation literally. A phrase can span multiple lines.
+
+If you opened a section, the search covers that section and its subsections.
+Follow a link and come back to resume the same search. Press Esc at an empty
+prompt to clear it. While searching, use `open newt` for titles starting
+with n. Use `search explosion` to search the **whole wiki** from any page.
+
+### Search the wiki and follow links
 
 Try this sequence at the `nhwiki>` prompt. Enter one line at a time.
 
@@ -82,7 +106,9 @@ in the article. The next returns to your search results.
 
 | At the prompt | Action |
 | --- | --- |
-| `search WORDS` or `/WORDS` | Search the text of articles. |
+| `search WORDS` | Search the whole wiki. Outside an article, `/WORDS` also works. |
+| `/TEXT` or `find TEXT` | Find text in the open article or section. |
+| `clear` | Remove search highlights. |
 | `titles TEXT` | Find a partial title or abbreviation. |
 | `bag of holding` or `open BoH` | Open a page. No shell quotes are needed. |
 | `links` or `links dragon` | List links from the article, optionally filtered by title. |
@@ -97,8 +123,9 @@ Filtered lists have their own numbers. The position beside a highlighted
 link counts occurrences in the displayed text, including repeated links.
 A link that wraps onto another line still takes one keypress to move past.
 
-Use `nhwiki -i --plain` for the original line prompt with numbered shortcuts
-and Enter to page down. The reader also uses this prompt for pipes and
+Use `nhwiki -i --plain` for the line prompt with numbered shortcuts.
+In this mode, type `/TEXT`, `n`, `N`, `clear` or `help` and press Enter
+after each command. The reader also uses this prompt for pipes and
 terminals without cursor support or Python's `curses` module. Old databases
 work offline. Their next `nhwiki update` saves monster symbols for
 full-screen browsing. Until then, you may see names in place of symbols.

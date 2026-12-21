@@ -1,6 +1,7 @@
 """Wrap article text for a terminal while keeping each wiki link selectable."""
 
 import unicodedata
+from bisect import bisect_right
 from dataclasses import dataclass
 
 
@@ -79,29 +80,30 @@ class Layout:
 	def __init__(self, text: str, spans: list[tuple[int, int, str]], width: int):
 		if "\t" in text:
 			text, spans = _expand_tabs(text, spans)
+		self.text = text
 		self.lines = []
 		self.links = []
-		ranges = []
+		self.ranges = []
 		offset = 0
 		for line in text.split("\n"):
 			for start, end in _wrap(line, max(1, width)):
 				self.lines.append(line[start:end])
-				ranges.append((offset + start, offset + end))
+				self.ranges.append((offset + start, offset + end))
 			offset += len(line) + 1
 
-		# Both collections follow reading order. A link crossing a line break
-		# still takes a single keypress to move past.
-		row = 0
 		for start, end, target in spans:
-			while row < len(ranges) and ranges[row][1] <= start:
-				row += 1
-			parts = []
-			i = row
-			while i < len(ranges) and ranges[i][0] < end:
-				left, right = ranges[i]
-				a, b = max(start, left), min(end, right)
-				if a < b:
-					parts.append((i, a - left, b - left))
-				i += 1
+			parts = self.parts(start, end)
 			if parts:
 				self.links.append(Link(target, parts))
+
+	def parts(self, start, end):
+		"""Locate a link or a text match in the wrapped display rows."""
+		row = max(0, bisect_right(self.ranges, (start, len(self.text))) - 1)
+		parts = []
+		while row < len(self.ranges) and self.ranges[row][0] < end:
+			left, right = self.ranges[row]
+			a, b = max(start, left), min(end, right)
+			if a < b:
+				parts.append((row, a - left, b - left))
+			row += 1
+		return parts

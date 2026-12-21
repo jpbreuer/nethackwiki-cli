@@ -63,7 +63,9 @@ class Reader(Browser):
 		self.layout = Layout(text, spans, self.width)
 		self.displayed = view
 		view.top = min(view.top, self.last_top)
-		if 0 <= view.focus < len(self.layout.links):
+		if view.find and view.find.pinned:
+			self.go_match()
+		elif 0 <= view.focus < len(self.layout.links):
 			self.reveal(view.focus)
 		else:
 			self.select_visible()
@@ -92,13 +94,51 @@ class Reader(Browser):
 			# Keep context around the destination, including a wrapped label.
 			view.top = min(self.last_top, max(0, first - self.height // 3, last - self.height + 1))
 
+	def find_input(self):
+		self.article()
+		return self.layout.text, self.layout.ranges[self.view.top][0]
+
+	def clear_find(self):
+		super().clear_find()
+		if not self.selected:
+			self.select_visible()
+
+	def go_match(self):
+		"""Keep the whole match in sight and focus a link under it, if present."""
+		view = self.view
+		parts = self.layout.parts(*view.find.current)
+		first, last = parts[0][0], parts[-1][0]
+		if first < view.top or last >= view.top + self.height:
+			view.top = min(self.last_top, max(0, first - self.height // 3, last - self.height + 1))
+			view.top = min(first, view.top)
+		start = parts[0][:2]
+		end = (last, parts[-1][2])
+		view.focus = -1
+		for i, link in enumerate(self.layout.links):
+			if link.parts[0][:2] >= end:
+				break
+			row, _, right = link.parts[-1]
+			if (row, right) > start:
+				view.focus = i
+				break
+
 	def step(self, direction):
 		"""Visit each link once in reading order, scrolling past unlinked text."""
 		view = self.view
 		if not view:
 			return
+		from_match = view.find and view.find.pinned
+		if view.find:
+			view.find.pinned = False
 		if view.focus >= 0:
 			index = view.focus + direction
+		elif from_match:
+			# A match in plain text can sit between links on the same row.
+			start = self.layout.parts(*view.find.current)[0][:2]
+			index = next((i for i, link in enumerate(self.layout.links)
+				if link.parts[0][:2] >= start), len(self.layout.links))
+			if direction < 0:
+				index -= 1
 		elif direction > 0:
 			index = next((i for i, link in enumerate(self.layout.links)
 				if link.parts[0][0] >= view.top), len(self.layout.links))
@@ -116,6 +156,8 @@ class Reader(Browser):
 
 	def scroll(self, top):
 		if self.view:
+			if self.view.find:
+				self.view.find.pinned = False
 			self.view.top = max(0, min(self.last_top, top))
 			self.select_visible()
 

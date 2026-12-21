@@ -4,22 +4,11 @@ import shutil
 import sys
 import textwrap
 from dataclasses import dataclass
+from typing import Optional
 
 from . import render, store
-
-HELP = """\
-  search WORDS or /WORDS   Search article text
-  titles TEXT              Find partial titles and aliases
-  open TITLE or TITLE      Read an article, e.g. bag of holding
-  links [TEXT]             List this article's links, optionally filtered
-  NUMBER                   Open a numbered link, result or section
-  sections                 List headings in this article
-  section NAME             Jump to a heading
-  next or Enter / prev     Page through the current text or list
-  back or b / forward      Return to a previous view or revisit it
-  show                     Redraw the current screen
-  help / quit or q         Show these commands or end the session
-Use open for names that match commands or numbers. No shell quotes needed."""
+from .find import Find
+from .guide import plain_help
 
 
 @dataclass
@@ -33,6 +22,7 @@ class View:
 	spans: tuple = ()
 	top: int = 0
 	focus: int = -1
+	find: Optional[Find] = None
 
 
 class Browser:
@@ -73,7 +63,7 @@ class Browser:
 		print(render.clean(message))
 
 	def help(self):
-		print(HELP)
+		print(plain_help())
 
 	def open(self, query, *, follow=False):
 		row, body, links, anchor = store.lookup(self.db, query)
@@ -144,6 +134,42 @@ class Browser:
 			target = self.current.title + "#" + target
 		self.open(target, follow=True)
 
+	@property
+	def finding(self):
+		return self.current.find if self.current and not self.menu else None
+
+	def find_input(self):
+		view = self.article()
+		first = view.page * self.page_size(view)
+		return "\n".join(view.lines), sum(len(line) + 1 for line in view.lines[:first])
+
+	def find(self, query):
+		if self.menu:
+			raise ValueError("Close the menu with Back to find text in the article.")
+		text, start = self.find_input()
+		if not query and self.finding:
+			self.repeat(1)
+			return
+		self.current.find = Find.start(text, query, start)
+		self.go_match()
+
+	def clear_find(self):
+		self.current.find = None
+
+	def repeat(self, step):
+		find = self.finding
+		if not find:
+			raise ValueError("Use /TEXT to find something first.")
+		find.index = (find.index + step) % len(find.matches)
+		find.pinned = True
+		self.go_match()
+
+	def go_match(self):
+		view = self.current
+		first, _ = self.finding.current
+		row = "\n".join(view.lines).count("\n", 0, first)
+		view.page = row // self.page_size(view)
+
 	def page_size(self, view):
 		# Keep a search hit and its one-line preview on the same screen.
 		return self.height // 2 * 2 if view.kind == "results" else self.height
@@ -172,18 +198,27 @@ class Browser:
 	def show(self):
 		view = self.menu or self.current
 		if not view:
-			print(HELP)
+			print(plain_help())
 			return
 		size = self.page_size(view)
 		start = size * view.page
 		total = (len(view.lines) + size - 1) // size
 		label = f"{view.title}  ·  {view.page + 1}/{total}"
 		visible = view.lines[start:start + size]
+		if view.find:
+			label += "  ·  " + view.find.status
+			offset = sum(len(line) + 1 for line in view.lines[:start])
+			a, b = view.find.current
+			for i, line in enumerate(visible):
+				left, right = max(a - offset, 0), min(b - offset, len(line))
+				if left < right:
+					visible[i] = line[:left] + "⟦" + line[left:right] + "⟧" + line[right:]
+				offset += len(line) + 1
 		lines = ["", label, "─" * min(len(label), self.width), *visible]
 		if view.kind == "article":
 			if view.choices:
 				lines.append(self.shortcuts(view, visible))
-			hint = "links · sections · back · help · q"
+			hint = ("n/N matches · clear" if view.find else "/ find") + " · links · sections · back · ? help · q"
 		else:
 			hint = "type a number to open · back · help · q"
 		lines.append(("Enter for more · " if view.page + 1 < total else "") + hint)
@@ -194,10 +229,17 @@ class Browser:
 		command, term = command.casefold(), term.strip()
 		if command in ("quit", "q", "exit") and not term:
 			return False
-		if command in ("help", "?") and not term:
+		if command in ("help", "?", "--help") and not term:
 			self.help()
 			return True
-		if command in ("back", "b", "forward", "f") and not term:
+		if line in ("n", "N") and self.finding:
+			self.repeat(1 if line == "n" else -1)
+		elif command == "clear" and not term:
+			if self.finding:
+				self.clear_find()
+		elif command == "find":
+			self.find(term)
+		elif command in ("back", "b", "forward", "f") and not term:
 			self.move(command in ("back", "b"))
 		elif command in ("next", "n", "", "prev", "p") and not term:
 			self.turn(-1 if command in ("prev", "p") else 1)
@@ -212,7 +254,10 @@ class Browser:
 		elif command in ("search", "titles"):
 			self.search(command, term)
 		elif line.startswith("/"):
-			self.search("search", line[1:].strip())
+			if self.current and self.current.kind == "article" and not self.menu:
+				self.find(line[1:].strip())
+			else:
+				self.search("search", line[1:].strip())
 		elif command.isdecimal() and not term:
 			self.choose(command)
 		elif command in ("follow", "link"):
@@ -228,7 +273,7 @@ class Browser:
 
 
 def initial_command(initial):
-	if not initial.startswith(("search ", "titles ", "open ", "show ")):
+	if initial != "help" and not initial.startswith(("search ", "titles ", "open ", "show ")):
 		return "show " + initial
 	return initial
 

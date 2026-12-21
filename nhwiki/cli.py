@@ -14,23 +14,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import __version__, render, store
-
-HELP = """\
-  nhwiki -i [TITLE]          Select links with ↑/↓, open with Enter, go back with ←
-  nhwiki update [FILE]       Download the wiki, or import a local XML or XML.gz
-  nhwiki info                Show the snapshot date, size and location
-  nhwiki TITLE ...           Read a page, following redirects
-  nhwiki search WORDS ...    Find articles containing all these words
-  nhwiki titles TEXT ...     Find titles and aliases containing this text
-
-Try these after the first update
-  nhwiki --brief cockatrice
-  nhwiki bag of holding --section Explosion
-  nhwiki 'Sokoban Level 1a'
-  nhwiki search lizard stoning
-
-Use 'nhwiki show TITLE' for a title that matches a command. Quote symbols
-such as '?' in the shell. In the pager use / to find text and q to quit."""
+from .guide import CLI_HELP
 
 
 def default_path():
@@ -40,7 +24,7 @@ def default_path():
 
 def parser():
 	p = argparse.ArgumentParser(prog="nhwiki", usage="nhwiki [options] COMMAND or TITLE ...",
-		description="Read NetHackWiki offline.\n\n" + HELP,
+		description="Read NetHackWiki offline.\n\n" + CLI_HELP,
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	p.add_argument("words", nargs="*", help=argparse.SUPPRESS)
 	mode = p.add_mutually_exclusive_group()
@@ -152,7 +136,7 @@ def run(args, p):
 		from .interactive import session
 		with closing(store.connect(args.db.expanduser())) as db:
 			return session(db, " ".join(args.words).strip(), args.limit, args.plain)
-	if not args.words:
+	if not args.words or args.words == ["help"]:
 		p.print_help()
 		return 0
 	args.db = args.db.expanduser()
