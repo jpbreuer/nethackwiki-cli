@@ -16,6 +16,7 @@ from urllib.parse import quote
 from . import __version__, render, store
 
 HELP = """\
+  nhwiki -i [TITLE]          Browse, search and follow links in one session
   nhwiki update [FILE]       Download the wiki, or import a local XML or XML.gz
   nhwiki info                Show the snapshot date, size and location
   nhwiki TITLE ...           Read a page, following redirects
@@ -43,6 +44,7 @@ def parser():
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	p.add_argument("words", nargs="*", help=argparse.SUPPRESS)
 	mode = p.add_mutually_exclusive_group()
+	mode.add_argument("-i", "--interactive", action="store_true", help="start an offline session")
 	mode.add_argument("-b", "--brief", action="store_true", help="show stats and a short introduction")
 	mode.add_argument("-s", "--section", metavar="NAME", help="read a section and its subsections")
 	mode.add_argument("--sections", action="store_true", help="list section headings")
@@ -138,6 +140,17 @@ def results(args, db, command, query, width):
 
 
 def run(args, p):
+	if not 1 <= args.limit <= 1000:
+		p.error("Choose a result limit between 1 and 1000.")
+	if args.words[:1] == ["interactive"]:
+		args.interactive = True
+		args.words = args.words[1:]
+	if args.interactive:
+		if args.json or args.brief or args.section is not None or args.sections or args.links or args.raw:
+			p.error("Interactive mode uses its own display. Omit --json and article options.")
+		from .interactive import session
+		with closing(store.connect(args.db.expanduser())) as db:
+			return session(db, " ".join(args.words).strip(), args.limit)
 	if not args.words:
 		p.print_help()
 		return 0
@@ -160,8 +173,6 @@ def run(args, p):
 	query = " ".join(rest).strip()
 	if word != "info" and not query:
 		p.error(f"{word} needs a title or search terms.")
-	if not 1 <= args.limit <= 1000:
-		p.error("Choose a result limit between 1 and 1000.")
 	if args.section is not None and not args.section.strip():
 		p.error("Enter a section heading.")
 	width = max(32, min(96, shutil.get_terminal_size().columns - 1)) if sys.stdout.isatty() else 80

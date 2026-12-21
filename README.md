@@ -41,6 +41,43 @@ your shell profile for future sessions. You can also install the project with
 `pipx install .` or `python3 -m pip install .` in a virtual environment.
 All of these commands use the same local wiki by default.
 
+## Browse interactively
+
+Start with `nhwiki -i` or `nhwiki interactive`. You can also start on an
+article with `nhwiki -i Lizard`. Existing databases work without an update.
+
+Try this sequence at the `nhwiki>` prompt. Enter one line at a time.
+
+```text
+search lizard stoning
+1
+links cockatrice
+1
+back
+back
+```
+
+The first number opens a search result. The second opens the first link
+whose title contains “cockatrice”. The first `back` returns to your place
+in the article. The next returns to your search results.
+
+| At the prompt | Action |
+| --- | --- |
+| `search WORDS` or `/WORDS` | Search the text of articles. |
+| `titles TEXT` | Find a partial title or abbreviation. |
+| `bag of holding` or `open BoH` | Open a page. No shell quotes are needed. |
+| `links` or `links dragon` | List links from the article, optionally filtered by title. |
+| `1`, `2`, … | Follow a number on screen. Use `open 1` for the actual title “1”. |
+| `sections` or `section Strategy` | Choose a heading or jump to it by name. |
+| Enter or `next`, `prev` | Read the next or previous screen. |
+| `back` or `b`, `forward` | Retrace your steps. Back also closes an open menu. |
+| `show`, `help`, `q` | Redraw the screen, show commands, or quit. |
+
+The reader shows a few numbered link shortcuts below each screen of text.
+Use `links` for the complete list. A filtered list has its own numbers.
+Interactive sessions stay offline and keep navigation history in memory.
+Use `nhwiki -i -n 30` for up to 30 results per search instead of 10.
+
 ## Find an answer
 
 | Question | Command |
@@ -65,7 +102,7 @@ Section lookup accepts a heading or a link such as
 `nhwiki 'Wand of wishing#Charging'`. It includes subsections. If a redirect
 points to an old heading, the reader warns you and opens the full article.
 
-Long output opens in `less` when available. Use the arrow keys to scroll
+Outside interactive mode, long output opens in `less` when available. Use the arrow keys to scroll
 sideways through wide tables, `/` to find text and `q` to quit. Use
 `--no-pager` to print directly. Piped output skips the pager automatically.
 
