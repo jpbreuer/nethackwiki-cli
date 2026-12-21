@@ -30,8 +30,12 @@ If your Python is managed by your operating system, use a virtual environment,
 
 **Homebrew on macOS or Linux**
 
+The second command lets Homebrew load the [nhwiki formula](https://github.com/jpbreuer/nethackwiki-cli/blob/main/Formula/nhwiki.rb).
+Skip it on versions before [Homebrew 6](https://docs.brew.sh/Tap-Trust).
+
 ```sh
 brew tap jpbreuer/nhwiki https://github.com/jpbreuer/nethackwiki-cli.git
+brew trust --formula jpbreuer/nhwiki/nhwiki
 brew install nhwiki
 ```
 
