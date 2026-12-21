@@ -1,0 +1,130 @@
+# nhwiki
+
+Search and read [NetHackWiki](https://nethackwiki.com/) from a terminal, even
+when you're offline. Download the wiki once, then look up a monster, check a
+price, or open a Sokoban map while you play. The wiki contains spoilers.
+
+```console
+$ nhwiki --brief BoH
+Bag of holding
+──────────────
+Appearance bag
+Base price 100 zm  ·  Weight 15  ·  Material cloth
+…
+```
+
+## Get started
+
+You need Python 3.9 or later with SQLite full-text search (FTS5).
+The reader uses the Python standard library.
+
+```sh
+git clone https://github.com/jpbreuer/nethackwiki-cli.git
+cd nethackwiki-cli
+python3 -m nhwiki update
+python3 -m nhwiki --brief cockatrice
+```
+
+To install a single command on macOS or Linux, build the executable and put it
+in a directory on your shell's search path.
+
+```sh
+python3 build.py
+mkdir -p "$HOME/.local/bin"
+install -m 755 dist/nhwiki "$HOME/.local/bin/nhwiki"
+export PATH="$HOME/.local/bin:$PATH"
+nhwiki info
+```
+
+If your shell doesn't already include `~/.local/bin`, add the export line to
+your shell profile for future sessions. You can also install the project with
+`pipx install .` or `python3 -m pip install .` in a virtual environment.
+All of these commands use the same local wiki by default.
+
+## Find an answer
+
+| Question | Command |
+| --- | --- |
+| What does this monster resist? | `nhwiki -b floating eye` |
+| What makes a bag explode? | `nhwiki bag of holding -s Explosion` |
+| How can I stop turning to stone? | `nhwiki stoning -s 'Curing delayed stoning'` |
+| Which article mentions both words? | `nhwiki search lizard stoning -n 5` |
+| Which wands start with “w”? | `nhwiki titles 'wand of w'` |
+| Where is the Sokoban solution? | `nhwiki 'Sokoban Level 1a'` |
+| What does a symbol or command mean? | `nhwiki '?'` or `nhwiki '#pray'` |
+| What headings and links are available? | `nhwiki --sections wish` or `nhwiki --links wish` |
+| What does the wiki source say? | `nhwiki --raw Magicbane` |
+| What code is on line 155? | `nhwiki 'hack.c#line155'` |
+
+Titles ignore case and accept underscores for spaces. Redirects such as
+`GDSM` and `AC` work directly. An unknown title produces suggestions when
+possible. Use `nhwiki show search` to read the article named “Search”.
+Use single quotes around symbols to protect them from your shell.
+
+Section lookup accepts a heading or a link such as
+`nhwiki 'Wand of wishing#Charging'`. It includes subsections. If a redirect
+points to an old heading, the reader warns you and opens the full article.
+
+Long output opens in `less` when available. Use the arrow keys to scroll
+sideways through wide tables, `/` to find text and `q` to quit. Use
+`--no-pager` to print directly. Piped output skips the pager automatically.
+
+## Take it offline
+
+Only `nhwiki update` without a file contacts the network. It downloads the
+[official current-pages export](https://archive.alt.org/nethackwiki/nethackwiki_current.xml.gz)
+listed on [NetHackWiki's download page](https://nethackwiki.com/wiki/NetHackWiki:Download).
+Run it again when you want newer articles. A failed or interrupted import
+leaves the previous database in place.
+
+The December 18, 2026 snapshot was about 73 MiB compressed and used about
+138 MiB on disk. Updates temporarily require room for another copy. Check
+the size, location, latest edit and import time with `nhwiki info`.
+
+For a machine without internet access, copy the executable and the
+current-pages export onto it. Install Python if necessary, then run
+
+```sh
+nhwiki update /path/to/nethackwiki_current.xml.gz
+```
+
+An uncompressed XML file also works. You can instead copy an already built
+database and use `nhwiki --db /path/to/wiki.sqlite3 info`. By default the
+database lives in `$XDG_DATA_HOME/nhwiki/wiki.sqlite3`, falling back to
+`~/.local/share/nhwiki/wiki.sqlite3`. Set `NHWIKI_DB` to choose a different
+file for all commands. The `--db` option takes precedence.
+
+## What’s included
+
+- Full-text search covers article titles and readable article text. The
+	query matches all words. Use `titles` for partial names, aliases and
+	NetHack source filenames. Source listings open by name or line number.
+- The reader formats common monster and item stats, lists, tables, links,
+	and text maps. Complex templates, images, colors and some references
+	are omitted or simplified. Use `--raw` for the saved wiki markup.
+- User pages, discussions, forums and revision histories are excluded.
+	A redirect outside the snapshot reports its missing target.
+- The wiki covers multiple versions and variants of NetHack. Check the
+	article context when a rule depends on your game version.
+
+## Scripting and tests
+
+Use `--json` for structured output. For example,
+`nhwiki --json --brief BoH` returns the resolved title, text, revision,
+timestamp and attribution. A search returns a list of titles and snippets.
+Progress and errors go to standard error. Exit codes are 0 for success, 1 for
+a missing result or runtime error, and 2 for incorrect usage.
+
+Run `python3 -m unittest discover -v` from the repository root. Tests use
+invented sample pages and require no wiki download.
+
+## Credits
+
+This independent reader converts wiki markup to plain text on your device.
+The repository contains no wiki dump or database. Article text is by
+NetHackWiki contributors. The URL in the reader leads to the original
+page and its history. Most articles use
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Game source listings, quotations and some other material have separate
+terms. See [NetHackWiki's copyright information](https://nethackwiki.com/wiki/NetHackWiki:Copyrights)
+before redistributing content.
