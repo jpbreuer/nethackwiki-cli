@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 from urllib.parse import unquote
 
-SCHEMA = 1
+SCHEMA = 2
 APP_ID = 0x4E48574B  # NHWK
 
 
@@ -23,7 +23,7 @@ def create(db):
 		CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 		CREATE TABLE pages(
 			id INTEGER PRIMARY KEY, title TEXT UNIQUE NOT NULL, folded TEXT NOT NULL,
-			redirect TEXT NOT NULL, revision TEXT, timestamp TEXT, source BLOB
+			redirect TEXT NOT NULL, revision TEXT, timestamp TEXT, source BLOB, namespace INTEGER
 		);
 		CREATE INDEX by_name ON pages(folded);
 	""")
@@ -55,21 +55,22 @@ def connect(path: Path):
 		raise
 
 
-def insert(db, title, raw, redirect, revision, timestamp):
-	db.execute("INSERT INTO pages VALUES(NULL, ?, ?, ?, ?, ?, ?)", (
+def insert(db, title, raw, redirect, revision, timestamp, namespace=0):
+	db.execute("INSERT INTO pages VALUES(NULL, ?, ?, ?, ?, ?, ?, ?)", (
 		title, normalize(title).casefold(), redirect, revision, timestamp,
-		None if redirect else zlib.compress(raw.encode(), 3),
+		None if redirect else zlib.compress(raw.encode(), 3), namespace,
 	))
 
 
 def finish(db, metadata, symbols=None, progress=print):
 	from .render import render
 
-	total, count = db.execute("SELECT count(*), count(source) FROM pages").fetchone()
+	total, count = db.execute("SELECT count(*), count(source) FROM pages WHERE namespace = 0").fetchone()
+	sources = db.execute("SELECT count(source) FROM pages WHERE namespace = 100").fetchone()[0]
 	if not count:
 		raise ValueError("No articles found in this dump.")
 	progress(f"Formatting and indexing {count:,} articles…")
-	rows = db.execute("SELECT id, title, source FROM pages WHERE source IS NOT NULL")
+	rows = db.execute("SELECT id, title, source FROM pages WHERE namespace = 0 AND source IS NOT NULL")
 	for i, (page_id, title, data) in enumerate(rows, 1):
 		body, links = render(zlib.decompress(data).decode(), symbols)
 		db.execute("INSERT INTO articles(rowid, title, body, links) VALUES(?, ?, ?, ?)",
@@ -77,7 +78,7 @@ def finish(db, metadata, symbols=None, progress=print):
 		if i % 1000 == 0:
 			progress(f"Indexed {i:,} of {count:,} articles…")
 	db.execute("INSERT INTO articles(articles) VALUES('optimize')")
-	metadata.update(articles=str(count), redirects=str(total - count))
+	metadata.update(articles=str(count), redirects=str(total - count), sources=str(sources))
 	db.executemany("INSERT INTO metadata VALUES(?, ?)", metadata.items())
 	return metadata
 
@@ -87,7 +88,7 @@ def titles(db, query, limit):
 	key = normalize(query).casefold()
 	return db.execute("""
 		SELECT title, redirect FROM pages WHERE instr(folded, ?)
-		ORDER BY folded != ?, instr(folded, ?) != 1, redirect != '', length(title), folded
+		ORDER BY folded != ?, instr(folded, ?) != 1, namespace, redirect != '', length(title), folded
 		LIMIT ?
 	""", (key, key, key, limit)).fetchall()
 
@@ -100,8 +101,17 @@ def suggest(db, query):
 	return [names[key] for key in difflib.get_close_matches(query.casefold(), names, 5, 0.65)]
 
 
+# MediaWiki cannot use certain punctuation marks as page titles.
+SYMBOLS = {
+	"#": "Hash mark", ".": "Dot", ":": "Colon", "_": "Underscore", "|": "Pipe",
+	"<": "Angle bracket", ">": "Angle bracket", "[": "Left square bracket",
+	"]": "Right square bracket", "{": "Left curly bracket", "}": "Right curly bracket",
+}
+
+
 def lookup(db, query):
-	title, _, section = query.partition("#")
+	name = SYMBOLS.get(query, query.removeprefix("#"))
+	title, _, section = name.partition("#")
 	seen = set()
 	while True:
 		title = normalize(title)
@@ -124,6 +134,10 @@ def lookup(db, query):
 		seen.add(row["id"])
 		title, _, target = row["redirect"].partition("#")
 		section = section or target
+	if row["namespace"] == 100:
+		from .render import render_source
+		body, links = render_source(zlib.decompress(row["source"]).decode())
+		return dict(row), body, links, normalize(unquote(section))
 	article = db.execute("SELECT body, links FROM articles WHERE rowid = ?", (row["id"],)).fetchone()
 	return dict(row), article["body"], json.loads(article["links"]), normalize(unquote(section))
 

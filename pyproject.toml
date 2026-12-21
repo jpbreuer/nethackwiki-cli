@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nethackwiki-cli"
+version = "0.1.0"
+description = "Search and read NetHackWiki offline from your terminal"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+nhwiki = "nhwiki.cli:main"
+
+[project.urls]
+Repository = "https://github.com/jpbreuer/nethackwiki-cli"
+
+[tool.setuptools]
+packages = ["nhwiki"]

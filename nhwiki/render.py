@@ -38,7 +38,7 @@ def _table(text):
 		line = line.strip()
 		if not line:
 			continue
-		if line.startswith("|-"):
+		if re.match(r"^\|-+(?:$|\s|[A-Za-z])", line):
 			if row:
 				rows.append(row)
 				row = []
@@ -125,6 +125,8 @@ def render(raw, symbols=None):
 			break
 	text = re.sub(r"\[https?://[^\s\]]+(?:[ \t]+([^\]\n]*))?\]", r"\1", text)
 	text = re.sub(r"'{2,5}|__(?:NOTOC|TOC|FORCETOC|NOEDITSECTION)__", "", text)
+	text = re.sub(r"<sup\b[^>]*>(.*?)</sup>", r"^(\1)", text, flags=re.I | re.S)
+	text = re.sub(r"<sub\b[^>]*>(.*?)</sub>", r"_(\1)", text, flags=re.I | re.S)
 	text = re.sub(r"<br\s*/?>", "\n", text, flags=re.I)
 	text = re.sub(r"</li>\s*<li>", ", ", text, flags=re.I)
 	text = re.sub(r"</?li>", "", TAGS.sub("", text), flags=re.I)
@@ -133,6 +135,16 @@ def render(raw, symbols=None):
 	text = re.sub("\x00([0-9]+)\x00", lambda m: blocks[int(m[1])], text)
 	text = re.sub(r"(?mi)^## References[ \t]*\n*(?=^## |\Z)", "", text)
 	return clean(re.sub(r"\n{3,}", "\n\n", text)).strip("\n"), list(links.values())
+
+
+def render_source(raw):
+	"""Keep code literal, including C operators, strings and preprocessor directives."""
+	parts = re.split(r'(?m)(?=^[ \t]*<span id="line\d+">)', raw, maxsplit=1)
+	preamble, links = render(parts[0].replace("__MIXEDSYNTAXHIGHLIGHT__", ""))
+	if len(parts) == 1:
+		return preamble, links
+	listing = re.sub(r'(?m)^[ \t]*<span id="line\d+">(.*)</span>[ \t]*$', r'    \1', parts[1])
+	return preamble.rstrip() + "\n\n" + clean(html.unescape(listing)), links
 
 
 def sections(text):
@@ -144,11 +156,35 @@ def select(text, section):
 	headings = list(HEADING.finditer(text))
 	if not section:
 		return text[:headings[0].start()].rstrip() if headings else text
+	def key(name):
+		return " ".join(name.replace("_", " ").split()).casefold()
+
+	if section.startswith("line") and section[4:].isdecimal():
+		start = re.search(r"(?m)^    " + section[4:] + r"\.", text)
+		if start:
+			return "\n".join(text[start.start():].splitlines()[:25])
 	for i, match in enumerate(headings):
-		if match[2].casefold() == section.casefold():
+		if key(match[2]) == key(section):
 			end = next((m.start() for m in headings[i + 1:] if len(m[1]) <= len(match[1])), len(text))
 			return text[match.start():end].rstrip()
 	raise ValueError(f"No section named '{section}'. Try --sections for a list.")
+
+
+def brief(text):
+	"""Keep the stats and the first paragraph of prose within a short preview."""
+	lead = select(text, "") or text
+	paragraphs = lead.split("\n\n")
+	stop = 1
+	while stop < len(paragraphs) and len(paragraphs[stop - 1]) < 480 and (
+			paragraphs[stop - 1].startswith(("For ", "See ", "This article covers ", "Distinct from "))
+			or " · " in paragraphs[stop - 1] or " — " in paragraphs[stop - 1]
+			or paragraphs[stop - 1].endswith(":") or paragraphs[stop - 1].startswith(("AC ", "Base price "))):
+		stop += 1
+	preview = "\n\n".join(paragraphs[:stop])
+	lines = preview.splitlines()
+	if len(preview) > 960 or len(lines) > 14:
+		preview = "\n".join(lines[:14])[:960].rsplit(" ", 1)[0].rstrip() + "…"
+	return preview
 
 
 def wrap(text, width):

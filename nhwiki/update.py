@@ -65,7 +65,7 @@ def _read_dump(db, data, progress):
 		if site != "NetHackWiki":
 			raise ValueError("Expected a NetHackWiki dump. Check the wiki name in <siteinfo>.")
 		ns = element.findtext("{*}ns")
-		if ns in ("0", "10"):
+		if ns in ("0", "10", "100"):
 			title = element.findtext("{*}title")
 			revisions = element.findall("{*}revision")
 			if len(revisions) != 1:
@@ -80,9 +80,9 @@ def _read_dump(db, data, progress):
 				timestamp = revision.findtext("{*}timestamp", "")
 				latest = max(latest, timestamp)
 				redirect = _target(element, raw)
-				if not redirect and raw.strip():
+				if ns == "0" and not redirect and raw.strip():
 					has_article = True
-				store.insert(db, title, raw, redirect, revision.findtext("{*}id", ""), timestamp)
+				store.insert(db, title, raw, redirect, revision.findtext("{*}id", ""), timestamp, int(ns))
 				pages += 1
 				if pages % 2000 == 0:
 					progress(f"Read {pages:,} pages…")

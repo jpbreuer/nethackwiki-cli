@@ -25,6 +25,10 @@ def _monster(name, args, options, symbols):
 	first = args[0].replace("_", " ")
 	target = first + (" (" + options["variant"] + ")" if options.get("variant") else "")
 	glyph = symbols.get(target.casefold(), "")
+	if not glyph:
+		forms = [symbols.get(target.casefold() + suffix) for suffix in (" (human)", " (animal)")]
+		if all(forms):
+			glyph = "/".join(forms)
 	if glyph.startswith("alias:"):
 		target = glyph[6:]
 		glyph = symbols.get(target, "")
@@ -106,7 +110,9 @@ def _link(target, label=None):
 
 def _items(base, args, options):
 	base = _PREFIX.get(base, base)
-	items = [_link(f"{base} of {item}", item) for item in args if item]
+	if len(base) > 80 or "[[" in base:
+		return ", ".join(args)
+	items = [item if "[[" in item else _link(f"{base} of {item}", item) for item in args if item]
 	conjunction = "or" if options.get("or") else "and" if options.get("and") else ""
 	if conjunction and len(items) > 1:
 		last = items.pop()
@@ -119,6 +125,9 @@ def _number(name, args, options):
 		if len(args) == 1:
 			return "1/" + args[0]
 		return (" ".join(args[:-2]) + " " if len(args) > 2 else "") + "/".join(args[-2:])
+	# Do not evaluate wiki expressions or convert unbounded digit strings.
+	if any(len(value) > 16 for value in args + [options.get("bonus", "")]):
+		return name + "(" + ", ".join(args) + ")"
 	try:
 		if name == "rn1" and len(args) >= 2:
 			separator = args[2] if len(args) > 2 else "–"
@@ -189,7 +198,8 @@ def _render(fields, symbols):
 		other = args[1:] if name == "otheruses" else args
 		if len(other) < 2:
 			return ""
-		return "For " + (other[0] or "other uses") + ", see " + ", ".join(map(_link, other[1:])) + "."
+		subject = f"This article covers {first}. " if name == "otheruses" and first else ""
+		return subject + "For " + (other[0] or "other uses") + ", see " + ", ".join(map(_link, other[1:])) + "."
 	if name == "distinguish":
 		return "Distinct from " + ", ".join(map(_link, args)) + "."
 	if name in ("sa", "aa", "va"):
@@ -238,7 +248,7 @@ def expand(text: str, symbols=None) -> str:
 			if len(stack) >= 32:
 				return text
 			parts.append(text[start:match.start()])
-			stack.append((parts, fields, links, match.start()))
+			stack.append((parts, fields, links))
 			parts, fields, links = [], [], 0
 			start = match.end()
 		elif stack and (token == "}}" or (token == "|" and not links)):
@@ -247,10 +257,15 @@ def expand(text: str, symbols=None) -> str:
 			parts = []
 			if token == "}}":
 				value = _render(fields, symbols or {})
-				parts, fields, links, _ = stack.pop()
+				parts, fields, links = stack.pop()
 				parts.append(value)
 			start = match.end()
-	if stack:
-		parts, _, _, start = stack[0]
 	parts.append(text[start:])
+	# Some pages omit a closing brace. Keep their remaining text and any
+	# successfully expanded templates further down the same page.
+	while stack:
+		fields.append("".join(parts))
+		value = "{{" + "|".join(fields)
+		parts, fields, links = stack.pop()
+		parts.append(value)
 	return "".join(parts)
