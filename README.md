@@ -5,6 +5,11 @@ when you're offline. Download the wiki once, then look up a monster, check a
 price, or open a Sokoban map while you play. Keep bookmarks, notes and a
 checklist of intrinsics for each character. The wiki contains spoilers.
 
+![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](docs/nhwiki-demo.gif)
+
+The demo uses a custom NetHack layout on the left. Installing `nhwiki` adds
+the reader on the right and leaves your game settings alone.
+
 ```console
 $ nhwiki --brief BoH
 Bag of holding
