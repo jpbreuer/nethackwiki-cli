@@ -3,7 +3,7 @@
 Search and read [NetHackWiki](https://nethackwiki.com/) from a terminal, even
 when you're offline. Download the wiki once, then look up a monster, check a
 price, or open a Sokoban map while you play. Keep bookmarks, notes and a
-checklist of intrinsics for each character. The wiki contains spoilers.
+customizable ascension kit and intrinsics checklist for each character. The wiki contains spoilers.
 
 ![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](docs/nhwiki-demo.gif)
 
@@ -31,7 +31,9 @@ nhwiki -i
 ```
 
 Use Python 3.9 or later with SQLite full-text search (FTS5).
-The reader uses only the standard library.
+The reader uses only the standard library. For optional [live tracking](#optional-live-game-view)
+on macOS or Linux, install with `pip install -U 'nhwiki[live]'` instead.
+Run `nhwiki play` in one pane and `nhwiki -i` in another.
 
 If your Python is managed by your operating system, use a virtual environment,
 `pipx install nhwiki`, or Homebrew.
@@ -47,6 +49,7 @@ brew trust --formula jpbreuer/nhwiki/nhwiki
 brew install nhwiki
 ```
 
+Homebrew includes live tracking. NetHack itself is a separate install.
 On your first install, run `nhwiki update` to download and index the wiki.
 
 ### Reading offline
@@ -268,12 +271,12 @@ across characters and survive a reset. They contain no progress.
 ### Optional live game view
 
 Use the optional launcher on macOS or Linux with a separately installed
-terminal version of NetHack. For this local preview, run the following
-from the checkout in a virtual environment. The published 0.6.0 package
-does not have this extra.
+terminal version of NetHack. For pip, install the live extra in a virtual environment.
+Homebrew users can skip the pip command. The standalone download includes
+the reader and manual checklists. Use pip or Homebrew for live tracking.
 
 ```sh
-python3 -m pip install '.[live]'
+python3 -m pip install -U 'nhwiki[live]'
 nhwiki play
 ```
 
