@@ -1,5 +1,4 @@
 class Nhwiki < Formula
-	include Language::Python::Virtualenv
 	desc "Read NetHackWiki offline and track characters in the terminal"
 	homepage "https://github.com/jpbreuer/nethackwiki-cli"
 	url "https://files.pythonhosted.org/packages/40/3f/14114f2398e59f30a7d1ed0e550f5b68f60938e83d906016b30b8e84b375/nhwiki-0.7.0.tar.gz"
@@ -18,11 +17,25 @@ class Nhwiki < Formula
 	end
 
 	def install
-		virtualenv_install_with_resources
+		python = Formula["python@3.13"].opt_bin/"python3.13"
+		# All three packages are pure Python. Stage them without fetching build tools.
+		cp "nhwiki/__main__.py", "__main__.py"
+		libexec.install "nhwiki", "__main__.py"
+		resources.each do |r|
+			r.stage do
+				libexec.install r.name
+				(libexec/"licenses"/r.name).install Dir["LICENSE*"]
+			end
+		end
+		(bin/"nhwiki").write <<~SH
+			#!/bin/sh
+			exec "#{python}" -I "#{libexec}" "$@"
+		SH
 	end
 
 	test do
-		system libexec/"bin/python", "-c", "import pyte, nhwiki.play"
+		python = Formula["python@3.13"].opt_bin/"python3.13"
+		system python, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pyte, nhwiki.play", libexec
 		assert_equal "nhwiki #{version}", shell_output("#{bin}/nhwiki --version").strip
 		ENV["NHWIKI_DB"] = (testpath/"offline.sqlite3").to_s
 		ENV["NHWIKI_STATE"] = (testpath/"runs.sqlite3").to_s
