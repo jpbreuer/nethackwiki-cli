@@ -5,6 +5,7 @@ import re
 import shutil
 import sys
 from contextlib import suppress
+from pathlib import Path
 
 from . import live, tracker
 from .runs import Runs
@@ -112,8 +113,21 @@ class Observer:
 			self.publisher.close()
 
 
+def iterm_layout(game):
+	"""Use only an explicitly installed iTerm2 companion."""
+	if os.environ.get("TERM_PROGRAM") != "iTerm.app" or os.getenv("TMUX") or os.getenv("STY"):
+		return None
+	if any(arg in ("-s", "-v") or arg.startswith(("-w", "--version", "--showpaths",
+			"--help", "--usage", "--scores", "--windowtype", "--no-nethackrc", "--nethackrc"))
+			for arg in game):
+		return None
+	layout = Path.home() / ".local/lib/nhwiki/iterm-layout"
+	return str(layout) if layout.is_file() and os.access(layout, os.X_OK) else None
+
+
 def launch(args, wiki):
 	parser = argparse.ArgumentParser(prog="nhwiki play", description="Run your installed NetHack with local live tracking.")
+	parser.add_argument("--native", action="store_true", help="skip the optional iTerm2 layout")
 	parser.add_argument("--character", metavar="NAME", help="nhwiki profile to use (default: current profile)")
 	parser.add_argument("game", nargs=argparse.REMAINDER, help="pass game arguments after --")
 	opts = parser.parse_args(args)
@@ -136,6 +150,10 @@ def launch(args, wiki):
 	if opts.character:
 		runs.switch(opts.character)
 	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
+	layout = None if opts.native else iterm_layout(game)
+	if layout:
+		env = dict(os.environ, NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1")
+		os.execve(layout, [layout, binary, *game], env)
 	observer = Observer(pyte, runs.name)
 	code = terminal.run([binary, *game], observer)
 	if observer.error:

@@ -291,7 +291,13 @@ character. An already open reader can switch with `character Ada`.
 Use one game per profile. Pass options to the game after `--`, for
 example `nhwiki play -- -u Ada`.
 
-The launcher runs the nethack executable on PATH, bypassing shell aliases.
+Use `nhwiki play --native` to bypass a locally installed iTerm2 layout.
+In iTerm2 outside tmux and screen, an optional executable at
+`~/.local/lib/nhwiki/iterm-layout` receives the resolved game path and its
+arguments. It handles tracking for the profile in `NHWIKI_LIVE` itself.
+The package installs no such executable.
+
+By default the launcher runs the nethack executable on PATH, bypassing shell aliases.
 It forwards your terminal input, game output and resize events without
 editing your config or sending game commands. It parses a copy of the
 game’s terminal output in memory. A private file under

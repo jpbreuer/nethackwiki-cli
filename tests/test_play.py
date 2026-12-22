@@ -8,6 +8,20 @@ from nhwiki import live, play
 
 
 class PlayTests(unittest.TestCase):
+	def test_local_layout(self):
+		with tempfile.TemporaryDirectory() as home, patch.dict(os.environ,
+				HOME=home, TERM_PROGRAM="iTerm.app", TMUX="", STY=""):
+			path = Path(home)/".local/lib/nhwiki/iterm-layout"
+			self.assertIsNone(play.iterm_layout([]))
+			path.parent.mkdir(parents=True)
+			path.touch(mode=0o700)
+			self.assertEqual(play.iterm_layout(["-u", "Ada"]), str(path))
+			for arg in ("--version", "-s", "-wtty", "--nethackrc=file"):
+				self.assertIsNone(play.iterm_layout([arg]))
+			for key in ("TMUX", "STY", "TERM_PROGRAM"):
+				with patch.dict(os.environ, {key: "other"}):
+					self.assertIsNone(play.iterm_layout([]))
+
 	def screen(self, border):
 		def row(left, right):
 			return border + left.ljust(80) + border * 2 + right.ljust(60) + border
