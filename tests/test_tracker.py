@@ -218,3 +218,70 @@ class TrackerTests(unittest.TestCase):
 		self.assertEqual(self.profile(), before)
 		self.ui.key("\x12")
 		self.assertEqual(reader.view.title, tracker.title)
+
+	def test_kit_template_is_independent_of_progress(self):
+		self.command("kit","add","Cure | Fake wand | Rare")
+		self.command("kit","rename","1","Door")
+		self.command("kit","append","1","Fake wand")
+		self.command("kit","edit","1","1","Rare")
+		self.command("kit","drop","1","2")
+		self.command("kit","remove","2")
+		self.command("kit","1","on")
+		self.command("kit","save","Plan A")
+		self.assertTrue(self.profile()["kit"][0]["done"])
+		self.command("new","Another")
+		self.session("kits","1","q")
+		row=self.profile()["kit"][0]
+		self.assertEqual(row,dict(label="Door",items=["Rare","Credit card","Fake wand"],done=False))
+		self.session("reset","yes","q")
+		self.assertEqual(json.loads(self.command("--json","kits")),["Plan A"])
+		self.assertNotIn("kit", self.profile())
+
+	@unittest.skipUnless(test_screen.curses, "requires curses")
+	def test_kit_follow_and_back(self):
+		reader=self.terminal()
+		self.type_command("kit edit 1 1 Fake wand")
+		self.ui.key("\r")
+		self.assertTrue(self.profile()["kit"][0]["done"])
+		self.ui.key(test_screen.curses.KEY_RIGHT)
+		self.ui.key("\r")
+		self.assertEqual(reader.view.title,"Fake wand")
+		self.ui.key(test_screen.curses.KEY_LEFT)
+		self.ui.key(test_screen.curses.KEY_LEFT)
+		self.assertEqual(reader.view.kind,"kit")
+
+	def test_live_is_optional_and_distinct(self):
+		from nhwiki import live
+		with patch.dict(os.environ, {"HOME":str(self.state.parent)}):
+			pub=live.Publisher("Hero")
+			pub.update(["HP:8"],["+0 cloak of magic resistance","uncursed skeleton key"],["+0 cloak of magic resistance"])
+			self.assertNotIn("[+]",self.session("kit","q"))
+			out=self.session("live on","kit","intrinsics","q")
+			self.assertIn("[+] Unlocking tool",out)
+			self.assertIn("[+] Magic resistance (gear)",out)
+			self.assertNotIn("kit",self.profile())
+			self.command("intrinsic","mr","on")
+			pub.close()
+			self.assertFalse(live.read("Hero"))
+			self.assertEqual(self.profile()["intrinsics"],["Magic resistance"])
+
+	def test_template_confirmation_and_cancel(self):
+		self.session("kit save Start","kit 1","kit use Start","no","q")
+		self.assertTrue(self.profile()["kit"][0]["done"])
+		self.session("kits","1","yes","q")
+		self.assertFalse(self.profile()["kit"][0]["done"])
+
+	@unittest.skipUnless(test_screen.curses, "requires curses")
+	def test_live_status_is_not_a_menu_choice(self):
+		from nhwiki import live
+		with patch.dict(os.environ, {"HOME":str(self.state.parent)}):
+			pub=live.Publisher("Hero")
+			pub.update(["[Hero the Evoker] St:11","HP:9"],[],[])
+			reader=self.terminal()
+			self.type_command("live on")
+			self.assertIsNone(reader.selected)
+			self.type_command("tracker")
+			self.assertEqual(len(reader.layout.links),7)
+			self.type_command("live off")
+			self.assertFalse(reader.watching)
+			pub.close()

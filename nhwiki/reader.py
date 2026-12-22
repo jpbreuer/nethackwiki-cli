@@ -12,7 +12,7 @@ def menu_text(view):
 	spans = []
 	offset = 0
 	for line in view.lines:
-		if line.startswith("["):
+		if len(spans) < len(view.choices) and line.startswith(f"[{len(spans)+1}] "):
 			spans.append((offset, offset + len(line), view.choices[len(spans)]))
 		offset += len(line) + 1
 	return "\n".join(view.lines), spans

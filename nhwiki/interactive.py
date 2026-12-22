@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import render, store, tracker
+from . import render, store, tracker, kit, live
 from .find import Find
 from .guide import plain_help
 from .runs import Runs
@@ -28,6 +28,7 @@ class View:
 	find: Optional[Find] = None
 	target: str = ""
 	parent: Optional["View"] = None
+	return_to: Optional["View"] = None
 
 
 class Browser:
@@ -42,6 +43,8 @@ class Browser:
 		self.past = []
 		self.future = []
 		self.runs = None
+		self.watching = False
+		self.observed = {}
 		self.saved = set()
 		try:
 			self.refresh_bookmarks()
@@ -69,8 +72,14 @@ class Browser:
 	def move(self, backward):
 		if backward and self.menu:
 			self.menu = self.menu.parent
-			if self.menu and self.menu.kind == "tracker":
-				self.panel("tracker")
+			if self.menu and self.menu.kind in ("tracker", "kit"):
+				self.panel(self.menu.kind)
+			return
+		if backward and self.current and self.current.parent and self.current.parent.kind == "kit-items":
+			self.menu = self.current.parent
+			self.current = self.current.return_to
+			if self.current:
+				self.past.pop()
 			return
 		source, dest = (self.past, self.future) if backward else (self.future, self.past)
 		if not source:
@@ -162,12 +171,28 @@ class Browser:
 		if view.kind in ("intrinsics", "characters"):
 			self.track("intrinsic" if view.kind == "intrinsics" else "character", target)
 			return
+		if view.kind == "kit":
+			self.track("kit", number)
+			return
+		if view.kind == "kits":
+			self.track("kit", "use " + target)
+			return
+		if view.kind == "kit-items":
+			previous = self.current
+			self.open(target, follow=True)
+			self.current.parent = view
+			self.current.return_to = previous
+			return
 		if view.kind == "sections":
 			target = self.current.title + "#" + target
 		self.open(target, follow=True)
 
 	def panel(self, kind):
-		data = tracker.panel(self.load_runs(), kind)
+		if self.watching:
+			self.observed = live.read(self.load_runs().name)
+		data = tracker.panel(self.load_runs(), kind, self.observed)
+		if kind == "live" and self.watching and not self.observed:
+			data.lines[0] = "Waiting for this character’s companion file…"
 		if kind == "bookmarks":
 			self.saved = set(data.choices)
 		elif kind == "tracker":
@@ -182,9 +207,18 @@ class Browser:
 
 	@property
 	def resetting(self):
-		return self.menu is not None and self.menu.kind == "reset"
+		return self.menu is not None and self.menu.kind in ("reset","load-kit")
 
 	def confirm_reset(self, answer):
+		if self.menu.kind == "load-kit":
+			if answer not in ("yes","no","back","b"):
+				raise ValueError("Type yes to replace the checklist or no to cancel.")
+			action = self.menu.target
+			self.menu = self.menu.parent
+			if answer == "yes":
+				self.notify(kit.change(self.load_runs(), action))
+				self.panel("kit")
+			return
 		if answer not in ("yes", "no", "back", "b"):
 			raise ValueError("Type yes to reset this character or no to cancel.")
 		name = self.menu.target
@@ -193,6 +227,7 @@ class Browser:
 			self.notify("Reset canceled.")
 			return
 		self.notify(tracker.change(self.runs, "reset", name))
+		self.watching, self.observed = False, {}
 		self.saved.clear()
 		self.menu = self.current = None
 		self.past.clear()
@@ -201,11 +236,34 @@ class Browser:
 
 	def track(self, command, term):
 		runs = self.load_runs()
+		if command == "live" and term in ("on","off"):
+			self.watching, self.observed = term == "on", {}
+			self.panel("live")
+			return
+		if command == "kit" and (term.lower() == "default" or term.lower().startswith("use ")) and "kit" in runs.snapshot():
+			self.menu = View("Replace ascension kit?", [
+				"Loading this plan replaces the current rows and clears all checks.",
+				"Saved templates are unchanged. Type yes to load or no to cancel."
+			], [], "load-kit", target=term, parent=self.menu)
+			return
+		if command == "kit" and term == "help":
+			self.menu = View("Kit commands", kit.HELP.splitlines(), [], "kit-help", parent=self.menu)
+			return
+		if command == "kit" and term.startswith("open "):
+			n = term.split()[1]
+			row = tracker.item(kit.rows(runs.snapshot()), n, "kit row")
+			if not self.menu or self.menu.kind != "kit":
+				self.panel("kit")
+			self.menu.focus = int(n)-1
+			items = row["items"]
+			self.menu = View(row["label"], [f"[{i}] {v}" for i,v in enumerate(items,1)], items,
+				"kit-items", parent=self.menu)
+			return
 		if command == "reset":
 			data = runs.snapshot()
 			lines = [f"Clear all run data for {runs.name}?", "",
 				f"This removes {len(data['bookmarks'])} bookmarks and {len(data['notes'])} notes.",
-				"All intrinsics, protection and the last prayer turn will be cleared.",
+				"Clears kit, intrinsics, protection and prayer. Saved kits stay.",
 				f"The new run will be named {term or runs.name}. Other characters stay saved.", "",
 				"Type yes and press Enter to reset, or no to cancel."]
 			self.menu = View("Confirm reset", lines, [], "reset", target=term, parent=self.menu)
@@ -216,6 +274,11 @@ class Browser:
 		else:
 			current = self.current.target if self.current else ""
 			self.notify(tracker.change(runs, command, term, db=self.db, current=current))
+			if command == "kit":
+				self.panel("kit")
+				return
+			if command in ("new", "character"):
+				self.watching, self.observed = False, {}
 			if command in ("new", "character", "bookmark", "unbookmark"):
 				self.refresh_bookmarks()
 			if command in ("new", "character"):
@@ -315,7 +378,9 @@ class Browser:
 				lines.append(self.shortcuts(view, visible))
 			hint = ("n/N matches · clear" if view.find else "/ find") + " · links · sections · back · ? help · q"
 		elif self.resetting:
-			hint = "yes reset · no cancel · help · q"
+			hint = "yes confirm · no cancel · help · q"
+		elif view.kind == "kit":
+			hint = "number toggles · kit open N · kit help · back"
 		elif view.kind == "intrinsics":
 			hint = "type a number to toggle · back · help · q"
 		else:

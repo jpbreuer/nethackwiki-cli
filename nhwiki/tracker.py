@@ -1,13 +1,14 @@
 """Commands shared by the shell, the plain prompt and the full-screen reader."""
 
 import os
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import render, store
+from . import render, store, kit
 from .runs import TRAITS, Runs
 
-PANELS = ("bookmarks", "notes", "intrinsics", "characters")
+PANELS = ("bookmarks", "notes", "intrinsics", "characters", "kit", "kits", "live")
 FIELDS = {"protection": "Protection bonus", "prayer": "Last prayer turn"}
 
 
@@ -74,6 +75,7 @@ def intrinsic(term):
 	key = " ".join(words)
 	if key.isdecimal():
 		return item(TRAITS, key, "intrinsic"), enabled
+	key = {"mr": "magic resistance", "magic": "magic resistance", "teleport": "teleportation"}.get(key, key)
 	hits = [name for name in TRAITS if key and name.casefold().startswith(key)]
 	if not hits:
 		raise ValueError("Type intrinsics to see the list, or try intrinsic fire on.")
@@ -95,7 +97,7 @@ def counters(data):
 		for key, label in FIELDS.items())
 
 
-def panel(runs: Runs, kind):
+def panel(runs: Runs, kind, observed=None):
 	title = f"{kind.capitalize()} · {runs.name}"
 	choices = []
 	if kind == "characters":
@@ -106,19 +108,55 @@ def panel(runs: Runs, kind):
 		return Panel(title, lines, choices, choices)
 	data = runs.snapshot()
 	traits = data["intrinsics"]
+	inventory = (observed or {}).get("items", [])
+	worn = (observed or {}).get("equipped", [])
+	rows = kit.rows(data)
+	def mark(row):
+		if row["done"]:
+			return "x"
+		return "+" if any(kit.matches(name, inventory) for name in row["items"]) else " "
+	progress = f"{sum(mark(row) != ' ' for row in rows)}/{len(rows)}"
 	if kind == "tracker":
 		choices = list(PANELS)
 		lines = [f"[1] Bookmarks   {len(data['bookmarks'])}", f"[2] Notes       {len(data['notes'])}",
-			f"[3] Intrinsics  {len(traits)} of {len(TRAITS)}", "[4] Characters", "",
+			f"[3] Intrinsics  {len(traits)} of {len(TRAITS)}", "[4] Characters",
+			f"[5] Ascension kit  {progress}", "[6] Saved kits", "[7] Live game", "",
 			counters(data), "Active · " + (", ".join(traits) or "No intrinsics checked")]
 		if data["notes"]:
 			lines += ["", "Latest note", "  " + data["notes"][-1].replace("\n", "\n  ")]
 		lines += ["", "Type note TEXT to add a note. Type new NAME to keep this run.",
 			"Use reset to clear this character after confirmation."]
+		if observed:
+			lines += ["", "Live game", *observed["stats"]]
+	elif kind == "kit":
+		title = f"Ascension kit · {runs.name} · {progress}"
+		choices = [row["label"] for row in rows]
+		lines = [f"[{i}] [{mark(row)}] {row['label']} · " + " / ".join(row["items"]) for i,row in enumerate(rows,1)]
+		lines += ["", "Enter checks a row. → chooses an article. Type kit help for editing.",
+			"x = checked by you    + = seen in inventory"]
+		data = rows
+	elif kind == "kits":
+		choices = data = kit.plans(runs)
+		lines = [f"[{i}] {name}" for i,name in enumerate(choices,1)]
+		lines += ["", "kit save NAME saves your plan. Select one to load an unchecked copy.",
+			"Loading replaces this run’s checklist. Save your edits first."]
+	elif kind == "live":
+		data = observed or {}
+		lines = (["Live · " + runs.name, *data["stats"], "", "Equipped", *worn,
+			"", "Inventory", *inventory] if data else ["No live data. Use live on to connect.",
+			f"Launch the companion with NHWIKI_LIVE={shlex.quote(runs.name)} nethack."])
+		lines += ["", "live off disconnects. Manual checks stay saved."]
 	elif kind == "intrinsics":
 		choices = list(TRAITS)
 		lines = [f"[{i}] [{'x' if name in traits else ' '}] {name}" for i, name in enumerate(choices, 1)]
-		lines += ["", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
+		sources = {"Magic resistance": ["cloak of magic resistance","gray dragon scale mail","gray dragon scales"],
+			"Reflection": ["amulet of reflection","shield of reflection","silver dragon scale mail","silver dragon scales"],
+			"Speed": ["speed boots"], "Levitation": ["levitation boots","ring of levitation"],
+			"Free action": ["ring of free action"], "Water walking": ["water walking boots"]}
+		for i,name in enumerate(choices):
+			if any(kit.matches(source,worn) for source in sources.get(name,[]) + ["ring of " + name]):
+				lines[i] = lines[i].replace("[ ]","[+]",1) + " (gear)"
+		lines += ["", "Includes equipment properties. + means a likely gear source.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
 			"Use clear in place of a number to remove it."]
 		data = {key: data[key] for key in ("intrinsics", *FIELDS)}
 	elif kind == "notes":
@@ -138,6 +176,10 @@ def panel(runs: Runs, kind):
 
 def change(runs: Runs, command, term, *, db=None, current=""):
 	"""Apply one change. The caller must confirm a reset before calling."""
+	if command == "kit":
+		return kit.change(runs,term)
+	if command in ("kits","live"):
+		raise ValueError("Use nhwiki -i for this action.")
 	if command in ("character", "new"):
 		runs.switch(term, new=command == "new")
 		return f"Playing as {runs.name}."

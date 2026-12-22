@@ -70,7 +70,7 @@ class RunTests(unittest.TestCase):
 		run.note("Keep me")
 		before = run.snapshot()
 		for method, args in (
-			(run.trait, ("Flying",)), (run.trait, ("Speed", 1)), (run.note, ("  ",)),
+			(run.trait, ("Made-up property",)), (run.trait, ("Speed", 1)), (run.note, ("  ",)),
 			(run.edit_note, (1, "")), (run.switch, ("  ",)), (run.reset, ("",)),
 			(run.set_value, ("notes", 4)), (run.set_value, ("prayer", -1)),
 			(run.set_value, ("protection", True)), (run.set_value, ("prayer", 1.5)),

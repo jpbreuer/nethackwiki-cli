@@ -14,6 +14,11 @@ TRAITS = (
 	"Fire resistance", "Cold resistance", "Shock resistance", "Sleep resistance",
 	"Poison resistance", "Disintegration resistance", "See invisible", "Telepathy",
 	"Speed", "Stealth", "Searching", "Warning", "Teleport control",
+	"Magic resistance", "Reflection", "Free action", "Drain resistance",
+	"Flying", "Levitation", "Water walking", "Magical breathing", "Invisibility",
+	"Teleportation", "Regeneration", "Slow digestion", "Conflict", "Half physical damage",
+	"Half spell damage", "Stone resistance", "Sickness resistance", "Acid resistance",
+	"Polymorph control", "Jumping", "Swimming", "Displacement", "Clairvoyance",
 )
 
 

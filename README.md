@@ -216,8 +216,8 @@ reading, type `unbookmark`.
 ### Record notes and intrinsics
 
 Like the [web tracker](https://jpbreuer.com/games/nethack/), nhwiki lets
-you record changes by hand. It saves your entries locally. It doesn't
-read your game or sync with the browser.
+you record changes by hand. It saves your entries locally. The optional live view below shows
+gear separately. There is no browser sync.
 
 | At the prompt | Action |
 | --- | --- |
@@ -225,11 +225,72 @@ read your game or sync with the browser.
 | `notes` | List numbered notes for this character. |
 | `notes edit 1 Stash on Dlvl 5` | Replace the first note. |
 | `notes delete 1` | Delete the first note. |
-| `intrinsics` | Select one of 13 intrinsics with ↑/↓ and press Enter to check or uncheck it. A number also works. |
+| `intrinsics` | Select one of 36 properties with ↑/↓ and press Enter to check or uncheck it. A number also works. |
 | `intrinsic fire` | Toggle fire resistance. Use the full name or enough letters to identify it. |
 | `intrinsic fire on`, `intrinsic fire off` | Set or clear a check mark explicitly. |
 | `protection 3`, `protection clear` | Set or clear the protection bonus. |
 | `prayer 840`, `prayer clear` | Set or clear the last prayer turn. |
+
+The list includes gear properties like [magic resistance](https://nethackwiki.com/wiki/Magic_resistance)
+and reflection alongside innate or acquired intrinsics. Type `intrinsic mr on`
+to check magic resistance. This is a personal checklist, not proof of its source.
+
+### Plan your ascension kit
+
+Open `nhwiki -i kit` or press Ctrl+R and select Ascension kit. The starter
+plan has 20 goals inspired by [NetHackWiki’s ascension kit guide](https://nethackwiki.com/wiki/Ascension_kit).
+Each row lists alternatives. One suitable item is enough. Select a row with
+↑/↓ and press Enter to check it. Press → to choose an item, Enter to read
+its article and ← twice to return to that row. In plain mode type the row
+number to toggle it or `kit open 2` to list its articles.
+
+Type `kit help` for all edits. For example, in the reader you can use
+
+```text
+kit add Backup | Wand of wishing | Magic marker
+kit rename 2 Light
+kit append 2 Candle
+kit edit 2 1 Magic lamp
+kit drop 2 2
+kit save Wizard
+```
+
+The first number is the row. The second number in `edit` and `drop` is the
+option, counting from 1. Use wiki titles as option names. `kit remove 2`
+deletes a row. Use `kit replace Wizard` to update a saved plan or
+`kit forget Wizard` to delete it. Type `kits` and select a saved plan
+or use `kit use Wizard`. Loading a plan or using `kit default` replaces
+your current list and clears its checks. The interactive reader asks before
+replacing an edited kit. Shell commands apply immediately.
+Each character keeps separate rows and checks. Named plans are shared
+across characters and survive a reset. They contain no progress.
+
+### Optional live game view
+
+This local setup requires the separate custom iTerm2 NetHack launcher with
+the nhwiki companion. Stock NetHack and installing the reader alone do
+not create this data. Both sides default to off.
+
+1. Start the game in its pane with `NHWIKI_LIVE=Ada nethack`.
+2. Run `nhwiki -i` in another pane. Type `character Ada`, then `live on`.
+3. Use `live` for status and equipment, `kit` for carried items and
+   `intrinsics` for likely gear effects. The full-screen panels refresh
+   every 0.75 seconds. In plain mode reopen a panel to refresh it.
+4. Type `live off` to stop reading. Switching characters or resetting also
+   disconnects. Quit the game normally to stop writing and remove its file.
+
+Ada is a label you choose, not a detected player name. Use one game per label.
+The launcher uses fields already available to draw its layout. It replaces
+one private JSON file under `~/.local/share/nhwiki/live/` containing the
+writer’s process ID, status lines, item names and equipped names. An abnormal
+exit can leave a file behind. There is no screen recording, keystroke log,
+save-file access or network connection for this feature.
+
+A **+** marks an observed item or likely source of an effect. An **x** is a
+manual check. Gear removal never changes manual checks. The kit counts carried
+items even when unworn. It cannot tell whether an item is usable or charged.
+Unknown items, named items, contents of bags and hidden effects may be missed.
+Use manual checks for innate or acquired properties and anything uncertain.
 
 ### Switch characters or start over
 

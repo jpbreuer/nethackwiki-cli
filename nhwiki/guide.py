@@ -24,6 +24,7 @@ nhwiki saves changes locally and remembers your last character.
   nhwiki unbookmark N      Remove bookmark N
   nhwiki note TEXT         Add a note
   nhwiki notes             List notes. Use notes edit N TEXT or notes delete N.
+  nhwiki kit              Ascension checklist. Try nhwiki kit help.
   nhwiki intrinsics        Show the checklist
   nhwiki intrinsic fire    Toggle fire resistance. Add on or off to set it.
   nhwiki protection N      Record the bonus. Use clear to unset it.
@@ -61,6 +62,10 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
   back or b / forward  Return to a previous view or revisit it
   show                 Redraw the current screen
   help or ? / q        Show this help / quit
+
+kit · check off gear by number. kit open N lists articles.
+kit help · edit rows and save templates. kits · choose one.
+live on / live off · connect to an optional local companion file.
 
 Each character keeps its own bookmarks, notes and tracker.
   tracker              See the current character and choose a list
@@ -199,8 +204,8 @@ You can also type these commands and press Enter.
 
 In your shell, try nhwiki bookmarks or nhwiki bookmarks 1."""),
 	("Notes and intrinsics", """\
-Track your run by hand. Press Esc to end a find before typing note.
-
+kit · Enter checks a row, → opens item choices. kit help edits.
+kits · Load a saved plan. live on/off · Optional local feed.
   note Stash on Dlvl 4       Add a note for this character
   notes                      List numbered notes
   notes edit 1 Stash moved   Replace note 1

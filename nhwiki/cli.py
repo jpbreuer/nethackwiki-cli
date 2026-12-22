@@ -130,7 +130,10 @@ def track(args, command, term):
 	if command == "reset" and not args.yes:
 		raise ValueError("Use nhwiki -i and type reset to review the active run, or confirm with nhwiki reset --yes.")
 	runs = Runs(tracker.state_path(args.db))
-	if command == "bookmarks" and term:
+	if command == "kit" and term == "help":
+		from .kit import HELP
+		display(args, HELP, HELP)
+	elif command == "bookmarks" and term:
 		target = tracker.item(runs.snapshot()["bookmarks"], term, "bookmark")
 		with closing(store.connect(args.db)) as db:
 			article(args, db, target, output_width(), saved=True)

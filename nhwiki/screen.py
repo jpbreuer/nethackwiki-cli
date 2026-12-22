@@ -19,6 +19,7 @@ Type an article title or a command at the prompt below.
   search lizard stoning  Search the wiki
   titles wand of         Search titles and aliases
   character Ada          Start or resume a character
+  kit                    Check your ascension kit
 
 Ctrl+B saves this page. Ctrl+L lists bookmarks. Ctrl+R opens the tracker.
 
@@ -185,8 +186,10 @@ class Terminal:
 			else:
 				status = "No links on this screen"
 			if r.resetting:
-				status = "Type yes to reset or no to cancel."
+				status = "Type yes to confirm or no to cancel."
 				hint = "Enter confirm answer   Esc cancel"
+			elif r.view.kind == "kit":
+				hint = "↑↓ select  Enter toggle  → articles  ← back  kit help"
 			elif r.view.kind == "intrinsics":
 				hint = "↑↓ select   Enter toggle   ← back   Ctrl+R tracker"
 			elif r.view.kind == "notes":
@@ -268,6 +271,8 @@ class Terminal:
 		elif key in (curses.KEY_DOWN, "\t"):
 			r.step(1)
 		elif key == curses.KEY_RIGHT:
+			if r.menu and r.menu.kind == "kit" and r.selected:
+				return r.execute(f"kit open {r.menu.focus + 1}")
 			r.follow()
 		elif key in (curses.KEY_LEFT, curses.KEY_BACKSPACE, "\x08", "\x7f"):
 			r.move(True)
@@ -297,7 +302,16 @@ def _loop(window, db, initial, limit):
 				command, initial = initial_command(initial), ""
 				terminal.reader.execute(command)
 			terminal.draw()
-			if not terminal.key(get_key(window)):
+			r = terminal.reader
+			poll = r.watching and r.menu and r.menu.kind in ("live", "tracker", "kit", "intrinsics")
+			window.timeout(750 if poll else -1)
+			try:
+				key = get_key(window)
+			except curses.error:
+				if poll:
+					r.panel(r.menu.kind)
+				continue
+			if not terminal.key(key):
 				return 0
 		except (ValueError, sqlite3.Error, OSError) as exc:
 			terminal.reader.notify(str(exc))
