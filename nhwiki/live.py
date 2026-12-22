@@ -21,18 +21,22 @@ def read(name):
 		for field in ("stats","items","equipped"):
 			if not isinstance(data.get(field),list) or not all(isinstance(v,str) and v.isprintable() for v in data[field]):
 				return {}
+		notice = data.get("notice", "")
+		if not isinstance(notice, str) or (notice and not notice.isprintable()):
+			return {}
 		return data
 	except (OSError,ValueError,OverflowError):
 		return {}
 
 
 class Publisher:
-	def __init__(self,name):
+	def __init__(self,name,*,auto=False):
+		self.auto=auto
 		self.file=path(name)
 		self.last=None
 
-	def update(self,stats,items,equipped):
-		data=dict(pid=os.getpid(),stats=stats,items=items,equipped=equipped)
+	def update(self,stats,items,equipped,*,notice=""):
+		data=dict(notice=notice,auto=self.auto,pid=os.getpid(),stats=stats,items=items,equipped=equipped)
 		if data==self.last:
 			return
 		self.file.parent.mkdir(mode=0o700,parents=True,exist_ok=True)

@@ -1,0 +1,143 @@
+"""Opt-in observation of the game launched by this process."""
+import argparse
+import os
+import re
+import shutil
+import sys
+from contextlib import suppress
+
+from . import live, tracker
+from .runs import Runs
+
+ATTRIBUTES = re.compile(r"\bSt:.*\bDx:.*\bCo:")
+HEALTH = re.compile(r"\bHP:\s*\d+\(\d+\).*\bPw:.*\bAC:")
+ITEM = re.compile(r"^\s*([a-zA-Z$#])\)\s+(.+)")
+SLOT = re.compile(
+	r" \((?:being worn|weapon in |wielded|on (?:left|right) |in quiver|at the ready|"
+	r"tethered to |embedded in your skin)"
+)
+GROUPS = {"Weapons", "Armor", "Armour", "Rings", "Amulets", "Tools", "Comestibles",
+	"Food", "Potions", "Scrolls", "Spellbooks", "Wands", "Gems", "Coins", "Rocks",
+	"Miscellaneous", "Gems/Stones", "Venoms", "Boulders/Statues"}
+
+
+def inventory(lines):
+	items, equipped = [], []
+	for line in lines:
+		match = ITEM.match(line)
+		if not match:
+			continue
+		raw = match[2].strip()
+		name = raw.partition(" (")[0]
+		items.append(name)
+		if SLOT.search(raw):
+			equipped.append(name)
+	return items, equipped
+
+
+def snapshot(lines):
+	"""Read only recognized horizontal status and permanent inventory areas."""
+	for i in range(len(lines)-1):
+		status = lines[i]
+		if not ATTRIBUTES.search(status) or not HEALTH.search(lines[i+1]):
+			continue
+		# Some curses builds emit the alternate character set as x/q.
+		border = int(status.startswith(("│", "x", "|")) and i > 0
+			and lines[i-1][1:10] in ("─"*9, "q"*9, "-"*9))
+		left = border
+		width = 80
+		if border:
+			top = lines[i-1]
+			width = len(top[1:]) - len(top[1:].lstrip("─q-"))
+			if width < 40:
+				continue
+		start = left + width + border
+		if border and status[start:start+1] in ("│", "x", "|"):
+			start += 1
+		# Keep inventory text and map fragments out of the status lines.
+		stats = [line[left:left+width].strip() for line in lines[i:i+2]]
+		if not HEALTH.search(stats[1]):
+			continue
+		end = -1 if border and start == width+3 else None
+		side = [line[start:end].strip() for line in lines]
+		headers = [line.split(" [")[0].strip() for line in side]
+		if not any(header in GROUPS for header in headers):
+			return stats, [], [], "Stats only. Enable perm_invent and widen the game pane for items."
+		items, gear = inventory(side)
+		cut = any(re.search(r"\[\d+-\d+ of \d+[}\]]", line) for line in side)
+		notice = "Visible items only. Some names or equipment markers may be clipped." if cut else ""
+		return stats, items, gear, notice
+	return None
+
+
+class Observer:
+	"""The game remains usable if decoding or publishing fails."""
+	def __init__(self, pyte, name):
+		self.pyte = pyte
+		self.publisher = live.Publisher(name, auto=True)
+		self.error = False
+		self.resize()
+
+	def resize(self):
+		width, height = os.get_terminal_size(0)
+		self.screen = self.pyte.Screen(max(1, width), max(1, height))
+		self.stream = self.pyte.ByteStream(self.screen)
+		self.ready = False
+
+	def feed(self, data):
+		if not self.error:
+			try:
+				self.stream.feed(data)
+			except Exception:
+				self.error = True
+				self.close()
+
+	def refresh(self):
+		if self.error:
+			return
+		try:
+			result = snapshot(self.screen.display)
+			if result:
+				stats, items, gear, notice = result
+				self.ready = True
+				self.publisher.update(stats, items, gear, notice=notice)
+			elif not self.ready:
+				self.publisher.update([], [], [], notice="Waiting for horizontal NetHack status. Manual tracking is available.")
+		except Exception:
+			self.error = True
+			self.close()
+
+	def close(self):
+		with suppress(OSError, ValueError, AttributeError):
+			self.publisher.close()
+
+
+def launch(args, wiki):
+	parser = argparse.ArgumentParser(prog="nhwiki play", description="Run your installed NetHack with local live tracking.")
+	parser.add_argument("--character", metavar="NAME", help="nhwiki profile to use (default: current profile)")
+	parser.add_argument("game", nargs=argparse.REMAINDER, help="pass game arguments after --")
+	opts = parser.parse_args(args)
+	if os.name != "posix":
+		raise ValueError("Live play needs a POSIX terminal. Use nhwiki -i for manual tracking.")
+	try:
+		import pyte
+		from . import terminal
+	except ImportError:
+		raise ValueError("Install the optional launcher with pip install 'nhwiki[live]'.") from None
+	binary = shutil.which("nethack") or shutil.which("nethack", path="/usr/games")
+	if not binary:
+		raise ValueError("Install NetHack and put nethack on your PATH.")
+	if not os.isatty(0) or not os.isatty(1):
+		raise ValueError("Run nhwiki play in an interactive terminal.")
+	runs = Runs(tracker.state_path(wiki))
+	name = opts.character or runs.name
+	if live.read(name):
+		raise ValueError("That profile already has a live game. Use --character NAME for another.")
+	if opts.character:
+		runs.switch(opts.character)
+	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
+	observer = Observer(pyte, runs.name)
+	code = terminal.run([binary, *game], observer)
+	if observer.error:
+		print("Live tracking stopped. Your manual checks are unchanged.", file=sys.stderr)
+	return code

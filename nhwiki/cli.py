@@ -210,6 +210,10 @@ def run(args, p):
 def main(argv=None):
 	p = parser()
 	try:
+		args = sys.argv[1:] if argv is None else argv
+		if args[:1] == ["play"]:
+			from .play import launch
+			return launch(args[1:], default_path())
 		return run(p.parse_intermixed_args(argv), p)
 	except KeyboardInterrupt:
 		print("nhwiki: interrupted.", file=sys.stderr)

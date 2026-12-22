@@ -20,6 +20,7 @@ Type an article title or a command at the prompt below.
   titles wand of         Search titles and aliases
   character Ada          Start or resume a character
   kit                    Check your ascension kit
+  live                   See stats from nhwiki play
 
 Ctrl+B saves this page. Ctrl+L lists bookmarks. Ctrl+R opens the tracker.
 
@@ -162,6 +163,8 @@ class Terminal:
 		header = f" nhwiki  ·  {title}"
 		if r.runs and not r.help_open and (not r.view or r.view.kind in ("article", "results")):
 			header += f"  ·  {r.runs.name}"
+		if r.observed and not r.help_open:
+			header += "  ·  Live"
 		position = ""
 		if r.view and not r.help_open:
 			total = len(r.layout.lines)
@@ -303,12 +306,12 @@ def _loop(window, db, initial, limit):
 				terminal.reader.execute(command)
 			terminal.draw()
 			r = terminal.reader
-			poll = r.watching and r.menu and r.menu.kind in ("live", "tracker", "kit", "intrinsics")
+			poll = r.watching is not False and r.runs is not None
 			window.timeout(750 if poll else -1)
 			try:
 				key = get_key(window)
 			except curses.error:
-				if poll:
+				if poll and r.poll_live() and r.menu and r.menu.kind in ("live", "tracker", "kit", "intrinsics"):
 					r.panel(r.menu.kind)
 				continue
 			if not terminal.key(key):

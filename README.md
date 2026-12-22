@@ -267,24 +267,45 @@ across characters and survive a reset. They contain no progress.
 
 ### Optional live game view
 
-This local setup requires the separate custom iTerm2 NetHack launcher with
-the nhwiki companion. Stock NetHack and installing the reader alone do
-not create this data. Both sides default to off.
+Use the optional launcher on macOS or Linux with a separately installed
+terminal version of NetHack. For this local preview, run the following
+from the checkout in a virtual environment. The published 0.6.0 package
+does not have this extra.
 
-1. Start the game in its pane with `NHWIKI_LIVE=Ada nethack`.
-2. Run `nhwiki -i` in another pane. Type `character Ada`, then `live on`.
-3. Use `live` for status and equipment, `kit` for carried items and
-   `intrinsics` for likely gear effects. The full-screen panels refresh
-   every 0.75 seconds. In plain mode reopen a panel to refresh it.
-4. Type `live off` to stop reading. Switching characters or resetting also
-   disconnects. Quit the game normally to stop writing and remove its file.
+```sh
+python3 -m pip install '.[live]'
+nhwiki play
+```
 
-Ada is a label you choose, not a detected player name. Use one game per label.
-The launcher uses fields already available to draw its layout. It replaces
-one private JSON file under `~/.local/share/nhwiki/live/` containing the
-writer’s process ID, status lines, item names and equipped names. An abnormal
-exit can leave a file behind. There is no screen recording, keystroke log,
-save-file access or network connection for this feature.
+In a second terminal, run `nhwiki -i`. The **Live** indicator shows the
+connection. Type `live` for stats and equipment, `kit` for carried items,
+or `intrinsics` for likely equipment effects. The full-screen reader
+checks for changes every 0.75 seconds. In plain mode reopen the panel.
+Use `live off` to disconnect this reader and `live on` to reconnect.
+Launching NetHack normally skips the companion.
+
+By default both commands use your current nhwiki character. To select a
+different tracker profile before starting the reader, run
+`nhwiki play --character Ada`. This label does not rename your NetHack
+character. An already open reader can switch with `character Ada`.
+Use one game per profile. Pass options to the game after `--`, for
+example `nhwiki play -- -u Ada`.
+
+The launcher runs the nethack executable on PATH, bypassing shell aliases.
+It forwards your terminal input, game output and resize events without
+editing your config or sending game commands. It parses a copy of the
+game’s terminal output in memory. A private file under
+`~/.local/share/nhwiki/live/` holds only the latest status, visible items,
+equipment and connection details. Disconnecting the reader leaves this
+file active until the game exits. An abnormal exit can leave a stale file.
+There is no screen recording, keystroke log, save parsing or network access
+by the launcher.
+
+For best results use the English curses interface with horizontal stats
+and a permanent right inventory (`OPTIONS=perm_invent`). Widen the pane
+if names or equipment markers are cut off. Without that panel you may
+see only stats. Unrecognized layouts retain manual tracking. Menus can
+temporarily obscure updates. The launcher does not open inventory for you.
 
 A **+** marks an observed item or likely source of an effect. An **x** is a
 manual check. Gear removal never changes manual checks. The kit counts carried

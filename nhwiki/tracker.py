@@ -143,8 +143,10 @@ def panel(runs: Runs, kind, observed=None):
 	elif kind == "live":
 		data = observed or {}
 		lines = (["Live · " + runs.name, *data["stats"], "", "Equipped", *worn,
-			"", "Inventory", *inventory] if data else ["No live data. Use live on to connect.",
-			f"Launch the companion with NHWIKI_LIVE={shlex.quote(runs.name)} nethack."])
+			"", "Inventory", *inventory] if data else ["No connected game. Start nhwiki play in another terminal.",
+			f"Use the same profile with nhwiki play --character {shlex.quote(runs.name)}."])
+		if data.get("notice"):
+			lines.insert(1,data["notice"])
 		lines += ["", "live off disconnects. Manual checks stay saved."]
 	elif kind == "intrinsics":
 		choices = list(TRAITS)

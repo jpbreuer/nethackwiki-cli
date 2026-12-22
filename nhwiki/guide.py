@@ -2,6 +2,7 @@
 
 CLI_HELP = """\
   nhwiki update [FILE]     Download the wiki or import XML or XML.gz
+  nhwiki play              Run NetHack with optional [live] tracking
   nhwiki info              Check the local copy and its location
   nhwiki -i [TITLE]        Start browsing with optional article TITLE
   nhwiki TITLE ...         Read an article and follow redirects
@@ -65,7 +66,7 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
 
 kit · check off gear by number. kit open N lists articles.
 kit help · edit rows and save templates. kits · choose one.
-live on / live off · connect to an optional local companion file.
+live · show stats from nhwiki play. live off disconnects.
 
 Each character keeps its own bookmarks, notes and tracker.
   tracker              See the current character and choose a list
@@ -205,7 +206,7 @@ You can also type these commands and press Enter.
 In your shell, try nhwiki bookmarks or nhwiki bookmarks 1."""),
 	("Notes and intrinsics", """\
 kit · Enter checks a row, → opens item choices. kit help edits.
-kits · Load a saved plan. live on/off · Optional local feed.
+kits · Load a saved plan. live · Stats from nhwiki play.
   note Stash on Dlvl 4       Add a note for this character
   notes                      List numbered notes
   notes edit 1 Stash moved   Replace note 1

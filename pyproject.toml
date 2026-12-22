@@ -16,6 +16,9 @@ classifiers = [
 	"Topic :: Games/Entertainment :: Role-Playing",
 ]
 
+[project.optional-dependencies]
+live = ["pyte>=0.8.2,<0.9"]
+
 [project.scripts]
 nhwiki = "nhwiki.cli:main"
 

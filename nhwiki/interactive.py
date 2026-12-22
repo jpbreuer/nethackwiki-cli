@@ -43,11 +43,12 @@ class Browser:
 		self.past = []
 		self.future = []
 		self.runs = None
-		self.watching = False
+		self.watching = None
 		self.observed = {}
 		self.saved = set()
 		try:
 			self.refresh_bookmarks()
+			self.poll_live()
 		except (ValueError, OSError, sqlite3.Error):
 			# A missing or damaged character file must not block article access.
 			pass
@@ -187,9 +188,19 @@ class Browser:
 			target = self.current.title + "#" + target
 		self.open(target, follow=True)
 
+	def poll_live(self):
+		if self.watching is False or self.runs is None:
+			return False
+		data = live.read(self.runs.name)
+		current = data if self.watching or data.get("auto") is True else {}
+		if current == self.observed:
+			return False
+		self.observed = current
+		return True
+
 	def panel(self, kind):
-		if self.watching:
-			self.observed = live.read(self.load_runs().name)
+		self.load_runs()
+		self.poll_live()
 		data = tracker.panel(self.load_runs(), kind, self.observed)
 		if kind == "live" and self.watching and not self.observed:
 			data.lines[0] = "Waiting for this character’s companion file…"
@@ -278,7 +289,9 @@ class Browser:
 				self.panel("kit")
 				return
 			if command in ("new", "character"):
-				self.watching, self.observed = False, {}
+				self.watching = None if self.watching is not False else False
+				self.observed = {}
+				self.poll_live()
 			if command in ("new", "character", "bookmark", "unbookmark"):
 				self.refresh_bookmarks()
 			if command in ("new", "character"):
