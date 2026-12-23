@@ -18,6 +18,7 @@ classifiers = [
 
 [project.optional-dependencies]
 live = ["pyte>=0.8.2,<0.9"]
+layout = ["pyte>=0.8.2,<0.9", "Pillow>=10; sys_platform == 'darwin'"]
 
 [project.scripts]
 nhwiki = "nhwiki.cli:main"

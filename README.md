@@ -5,7 +5,7 @@ when you're offline. Download the wiki once, then look up a monster, check a
 price, or open a Sokoban map while you play. Keep bookmarks, notes and a
 customizable ascension kit and intrinsics checklist for each character. The wiki contains spoilers.
 
-![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](docs/nhwiki-demo.gif)
+![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](https://raw.githubusercontent.com/jpbreuer/nethackwiki-cli/main/docs/nhwiki-demo.gif)
 
 The demo uses a custom NetHack layout on the left. Installing `nhwiki` adds
 the reader on the right and leaves your game settings alone.
@@ -33,7 +33,7 @@ nhwiki -i
 Use Python 3.9 or later with SQLite full-text search (FTS5).
 The reader uses only the standard library. For optional [live tracking](#optional-live-game-view)
 on macOS or Linux, install with `pip install -U 'nhwiki[live]'` instead.
-Run `nhwiki play` in one pane and `nhwiki -i` in another.
+Run `nhwiki play` to open the game and [dashboard](#dashboard-splits).
 
 If your Python is managed by your operating system, use a virtual environment,
 `pipx install nhwiki`, or Homebrew.
@@ -104,6 +104,7 @@ In your shell, `nhwiki help` and `nhwiki --help` work without a database.
 | Ctrl+B | Bookmark the open article or section for this character. |
 | Ctrl+L | List this character's bookmarks. |
 | Ctrl+R | Open the character tracker. |
+| F2 or Ctrl+T | Open the live dashboard. |
 | ↓ / ↑ | Select the next or previous link in reading order. |
 | Enter or → | Follow the selected link, result or menu item. |
 | ← or Backspace | Go back to the same text and selection. |
@@ -280,7 +281,7 @@ python3 -m pip install -U 'nhwiki[live]'
 nhwiki play
 ```
 
-In a second terminal, run `nhwiki -i`. The **Live** indicator shows the
+If the dashboard did not open, run `nhwiki -i dashboard` in another terminal. The **Live** indicator shows the
 connection. Type `live` for stats and equipment, `kit` for carried items,
 or `intrinsics` for likely equipment effects. The full-screen reader
 checks for changes every 0.75 seconds. In plain mode reopen the panel.
@@ -294,11 +295,42 @@ character. An already open reader can switch with `character Ada`.
 Use one game per profile. Pass options to the game after `--`, for
 example `nhwiki play -- -u Ada`.
 
-Use `nhwiki play --native` to bypass a locally installed iTerm2 layout.
-In iTerm2 outside tmux and screen, an optional executable at
-`~/.local/lib/nhwiki/iterm-layout` receives the resolved game path and its
-arguments. It handles tracking for the profile in `NHWIKI_LIVE` itself.
-The package installs no such executable.
+### Dashboard splits
+
+`nhwiki play` tries to keep the game focused on the left and open the
+dashboard on the right. Start with at least 112 columns. Wider panes
+help NetHack show full item names. If NetHack cuts off the worn or
+wielded label, the dashboard may miss that equipment.
+
+- **tmux** takes priority inside an existing session. From another
+  terminal, use `nhwiki play --split tmux` to start a new session.
+  Close the dashboard with `q` and Enter when finished.
+- **iTerm2** uses AppleScript and may ask for macOS Automation access.
+- **Kitty** needs remote control already enabled and the splits layout.
+- **WezTerm** needs the `wezterm` command on PATH.
+
+You can select `--split auto`, `tmux`, `iterm2`, `kitty` or `wezterm`.
+In other terminals, nhwiki offers tmux if installed. If no split opens,
+run `nhwiki -i dashboard` separately. Use `--no-split` or set
+`NHWIKI_SPLIT=0` to skip automatic splitting.
+
+### Optional game layout
+
+NetHack keeps its usual layout by default. Try `nhwiki play --custom-layout`
+with an English curses build for messages and equipped items above the
+dungeon, a vertical inventory and plain ASCII walls. Allow at least 104
+game columns for the sidebar. Ctrl+] toggles the map view and Page Up
+and Page Down scroll overflowing items. The layout sets options for that
+game only. If NETHACKOPTIONS points to a file, use `--native` instead.
+The live extra supports text maps. For a scaled map in iTerm2 on macOS
+install `pip install -U 'nhwiki[layout]'` with Pillow and use Menlo.
+
+In iTerm2 outside tmux and screen, nhwiki still honors an existing
+`~/.local/lib/nhwiki/iterm-layout` launcher. Use `--native` to bypass it
+or `--custom-layout` to choose the bundled version. Both work with
+`--no-split` or a selected split.
+
+### How tracking works
 
 By default the launcher runs the nethack executable on PATH, bypassing shell aliases.
 It forwards your terminal input, game output and resize events without
@@ -325,7 +357,7 @@ version is unknown, only shared grants appear.
 
 ### Live dashboard
 
-Start `nhwiki play` and run `nhwiki -i dashboard` in another pane. In the
+Start `nhwiki play` and look for the dashboard on the right. In the
 full-screen reader press F2 or Ctrl+T. The dashboard refreshes while idle.
 Choose a row with ↑/↓ and Enter, then press ← to return. MR and Refl are
 magic resistance and reflection. A question mark means no known source.
@@ -491,6 +523,11 @@ Run `python3 -m unittest discover -v` from the repository root. Tests use
 invented sample pages and require no wiki download.
 
 ## Credits
+
+The monster index groups species by symbol and color using the
+[NetHack 5.0.0 source tables](https://github.com/NetHack/NetHack/tree/NetHack-5.0.0_Released/include).
+The original monster data credits Stichting Mathematisch Centrum, Amsterdam
+(1985) and Michael Allison (2006). See the [NetHack license](https://github.com/NetHack/NetHack/blob/NetHack-5.0.0_Released/dat/license).
 
 This independent reader converts wiki markup to plain text on your device.
 The repository contains no wiki dump or database. Article text is by

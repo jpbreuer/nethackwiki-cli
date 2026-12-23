@@ -120,13 +120,17 @@ class Observer:
 			self.publisher.close()
 
 
+def is_game(game):
+	return not any(arg in ("-s", "-v") or arg.startswith(("-w", "--version", "--showpaths",
+			"--help", "--usage", "--scores", "--windowtype", "--no-nethackrc", "--nethackrc"))
+			for arg in game)
+
+
 def iterm_layout(game):
 	"""Use only an explicitly installed iTerm2 companion."""
 	if os.environ.get("TERM_PROGRAM") != "iTerm.app" or os.getenv("TMUX") or os.getenv("STY"):
 		return None
-	if any(arg in ("-s", "-v") or arg.startswith(("-w", "--version", "--showpaths",
-			"--help", "--usage", "--scores", "--windowtype", "--no-nethackrc", "--nethackrc"))
-			for arg in game):
+	if not is_game(game):
 		return None
 	layout = Path.home() / ".local/lib/nhwiki/iterm-layout"
 	return str(layout) if layout.is_file() and os.access(layout, os.X_OK) else None
@@ -134,7 +138,12 @@ def iterm_layout(game):
 
 def launch(args, wiki):
 	parser = argparse.ArgumentParser(prog="nhwiki play", description="Run your installed NetHack with local live tracking.")
-	parser.add_argument("--native", action="store_true", help="skip the optional iTerm2 layout")
+	layouts = parser.add_mutually_exclusive_group()
+	layouts.add_argument("--native", action="store_true", help="use NetHack's own layout")
+	layouts.add_argument("--custom-layout", action="store_true", help="use the bundled curses layout with equipment and pack")
+	panes = parser.add_mutually_exclusive_group()
+	panes.add_argument("--split", choices=("auto","tmux","iterm2","kitty","wezterm"), default="auto")
+	panes.add_argument("--no-split", dest="split", action="store_const", const="off", help="skip the dashboard pane")
 	parser.add_argument("--character", metavar="NAME", help="nhwiki profile to use (default: current profile)")
 	parser.add_argument("game", nargs=argparse.REMAINDER, help="pass game arguments after --")
 	opts = parser.parse_args(args)
@@ -158,9 +167,22 @@ def launch(args, wiki):
 		runs.switch(opts.character)
 	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
 	version = innate.rules(binary)
+	custom = opts.custom_layout and is_game(game)
+	if custom:
+		from . import adaptive
+		env = adaptive.environment()
+	if is_game(game):
+		from . import split
+		split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name)
+	if custom:
+		publisher = live.Publisher(runs.name, auto=True)
+		publisher.rules = version
+		grid = adaptive.ROWS, adaptive.COLS
+		pane = adaptive.Pane(pyte.Screen(*reversed(grid)), publisher)
+		return terminal.run([binary, *game], pane, env=env, grid=grid)
 	layout = None if opts.native else iterm_layout(game)
 	if layout:
-		env = dict(os.environ, NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
+		env = dict(os.environ, NHWIKI_SPLIT="0", NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
 		os.execve(layout, [layout, binary, *game], env)
 	observer = Observer(pyte, runs.name)
 	observer.publisher.rules = version

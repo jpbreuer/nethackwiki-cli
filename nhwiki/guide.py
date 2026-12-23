@@ -3,6 +3,10 @@
 CLI_HELP = """\
   nhwiki update [FILE]     Download the wiki or import XML or XML.gz
   nhwiki play              Run NetHack with optional [live] tracking
+  nhwiki play --split tmux Open the dashboard alongside NetHack
+  nhwiki play --no-split   Keep the game in one pane
+  nhwiki play --custom-layout  Show messages, equipment and inventory
+  nhwiki play --native     Use NetHack's own layout
   nhwiki info              Check the local copy and its location
   nhwiki -i [TITLE]        Start browsing with optional article TITLE
   nhwiki TITLE ...         Read an article and follow redirects

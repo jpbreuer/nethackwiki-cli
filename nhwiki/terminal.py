@@ -9,6 +9,7 @@ import signal
 import termios
 import time
 import tty
+import struct
 from contextlib import suppress
 
 
@@ -46,16 +47,16 @@ def dimensions(fd):
 	return fcntl.ioctl(fd, termios.TIOCGWINSZ, bytes(8))
 
 
-def run(argv, observer):
+def run(argv, observer, *, env=None, grid=None):
 	"""Forward bytes immediately. Check for status changes after each batch."""
 	saved = termios.tcgetattr(0)
-	size = dimensions(0)
+	size = struct.pack("HHHH", *grid, 0, 0) if grid else dimensions(0)
 	pid, master = pty.fork()
 	if not pid:
 		try:
 			termios.tcsetattr(0, termios.TCSANOW, saved)
 			fcntl.ioctl(0, termios.TIOCSWINSZ, size)
-			_foreground(argv, os.environ)
+			_foreground(argv, env or os.environ)
 		except BaseException as exc:
 			with suppress(OSError):
 				os.write(2, (str(exc) + "\r\n").encode())
@@ -84,7 +85,8 @@ def run(argv, observer):
 			handlers[sig] = signal.signal(sig, lambda *_: None)
 		tty.setraw(0, termios.TCSANOW)
 		def resize():
-			fcntl.ioctl(master, termios.TIOCSWINSZ, dimensions(0))
+			if not grid:
+				fcntl.ioctl(master, termios.TIOCSWINSZ, dimensions(0))
 			observer.resize()
 
 		pending = bytearray()
@@ -136,7 +138,7 @@ def run(argv, observer):
 							_, status = os.waitpid(pid, 0)
 						break
 					view = memoryview(chunk)
-					while view:
+					while view and not grid:
 						view = view[os.write(1, view):]
 					observer.feed(chunk)
 					deadline = deadline or time.monotonic() + .012
@@ -153,7 +155,7 @@ def run(argv, observer):
 				data = os.read(0, 4096)
 				if not data:
 					return 128 + signal.SIGHUP
-				pending.extend(data)
+				pending.extend(observer.keys(data) if grid else data)
 			if master in writable:
 				with suppress(BlockingIOError):
 					del pending[:os.write(master, pending)]
