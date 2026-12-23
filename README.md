@@ -310,6 +310,16 @@ file active until the game exits. An abnormal exit can leave a stale file.
 There is no screen recording, keystroke log, save parsing or network access
 by the launcher.
 
+The live tracker reads the English welcome or restore message and your
+experience level. Type `live` to check your race and role. If missing, try
+Ctrl+X in the game to display attributes. In `intrinsics`, **+** shows
+expected abilities and their sources. **x** is a manual check. Level drain
+can remove automatic markers without changing your checks. With no visible
+level, only starting grants are inferred. These are standard NetHack 5.0
+and 3.6 rules, including Knight jumping. They cannot confirm temporary
+suppression, polymorph effects or properties gained from food. If the
+version is unknown, only shared grants appear.
+
 For best results use the English curses interface with horizontal stats
 and a permanent right inventory (`OPTIONS=perm_invent`). Widen the pane
 if names or equipment markers are cut off. Without that panel you may

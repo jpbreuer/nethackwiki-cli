@@ -5,7 +5,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import render, store, kit
+from . import render, store, kit, innate
 from .runs import TRAITS, Runs
 
 PANELS = ("bookmarks", "notes", "intrinsics", "characters", "kit", "kits", "live")
@@ -110,6 +110,8 @@ def panel(runs: Runs, kind, observed=None):
 	traits = data["intrinsics"]
 	inventory = (observed or {}).get("items", [])
 	worn = (observed or {}).get("equipped", [])
+	profile, grants = innate.grants(observed)
+	active = list(dict.fromkeys([*traits, *grants]))
 	rows = kit.rows(data)
 	def mark(row):
 		if row["done"]:
@@ -119,15 +121,15 @@ def panel(runs: Runs, kind, observed=None):
 	if kind == "tracker":
 		choices = list(PANELS)
 		lines = [f"[1] Bookmarks   {len(data['bookmarks'])}", f"[2] Notes       {len(data['notes'])}",
-			f"[3] Intrinsics  {len(traits)} of {len(TRAITS)}", "[4] Characters",
+			f"[3] Intrinsics  {len(active)} of {len(TRAITS)}", "[4] Characters",
 			f"[5] Ascension kit  {progress}", "[6] Saved kits", "[7] Live game", "",
-			counters(data), "Active · " + (", ".join(traits) or "No intrinsics checked")]
+			counters(data), "Active · " + (", ".join(active) or "No intrinsics checked")]
 		if data["notes"]:
 			lines += ["", "Latest note", "  " + data["notes"][-1].replace("\n", "\n  ")]
 		lines += ["", "Type note TEXT to add a note. Type new NAME to keep this run.",
 			"Use reset to clear this character after confirmation."]
 		if observed:
-			lines += ["", "Live game", *observed["stats"]]
+			lines += ["", "Live game", profile, *observed["stats"]]
 	elif kind == "kit":
 		title = f"Ascension kit · {runs.name} · {progress}"
 		choices = [row["label"] for row in rows]
@@ -142,9 +144,16 @@ def panel(runs: Runs, kind, observed=None):
 			"Loading replaces this run’s checklist. Save your edits first."]
 	elif kind == "live":
 		data = observed or {}
-		lines = (["Live · " + runs.name, *data["stats"], "", "Equipped", *worn,
+		lines = (["Live · " + runs.name, profile, *data["stats"], "", "Equipped", *worn,
 			"", "Inventory", *inventory] if data else ["No connected game. Start nhwiki play in another terminal.",
 			f"Use the same profile with nhwiki play --character {shlex.quote(runs.name)}."])
+		if data:
+			summary = ["Expected · " + ", ".join(grants)] if grants else []
+			if data.get("role") in ("Knight", "Priest", "Priestess"):
+				summary.append("#turn · Turn undead")
+			if data.get("role") in ("Priest", "Priestess"):
+				summary.append("Recognize blessed, uncursed and cursed items")
+			lines[2 + len(data["stats"]):2 + len(data["stats"])] = summary
 		if data.get("notice"):
 			lines.insert(1,data["notice"])
 		lines += ["", "live off disconnects. Manual checks stay saved."]
@@ -156,11 +165,18 @@ def panel(runs: Runs, kind, observed=None):
 			"Speed": ["speed boots"], "Levitation": ["levitation boots","ring of levitation"],
 			"Free action": ["ring of free action"], "Water walking": ["water walking boots"]}
 		for i,name in enumerate(choices):
+			origins = list(grants.get(name, []))
 			if any(kit.matches(source,worn) for source in sources.get(name,[]) + ["ring of " + name]):
-				lines[i] = lines[i].replace("[ ]","[+]",1) + " (gear)"
-		lines += ["", "Includes equipment properties. + means a likely gear source.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
+				origins.append("gear")
+			if origins:
+				lines[i] = lines[i].replace("[ ]","[+]",1) + " (" + ", ".join(origins) + ")"
+		if profile:
+			title += " · " + profile
+		lines += ["", "x = manual, + = expected from race, role or gear.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
 			"Use clear in place of a number to remove it."]
 		data = {key: data[key] for key in ("intrinsics", *FIELDS)}
+		if grants:
+			data["automatic"] = grants
 	elif kind == "notes":
 		data = data["notes"]
 		lines = []

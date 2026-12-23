@@ -18,7 +18,7 @@ TRAITS = (
 	"Flying", "Levitation", "Water walking", "Magical breathing", "Invisibility",
 	"Teleportation", "Regeneration", "Slow digestion", "Conflict", "Half physical damage",
 	"Half spell damage", "Stone resistance", "Sickness resistance", "Acid resistance",
-	"Polymorph control", "Jumping", "Swimming", "Displacement", "Clairvoyance",
+	"Polymorph control", "Jumping", "Swimming", "Displacement", "Clairvoyance", "Infravision",
 )
 
 

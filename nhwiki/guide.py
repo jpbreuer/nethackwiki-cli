@@ -82,6 +82,7 @@ Each character keeps its own bookmarks, notes and tracker.
   notes edit N TEXT    Replace note N
   notes delete N       Delete note N
   intrinsics           Type a number to check or uncheck an intrinsic
+  live                 Show detected race, role and level
   intrinsic fire on    Mark fire resistance. Use off to unmark it.
   protection N         Set the protection bonus
   prayer TURN          Record the last prayer turn
@@ -211,10 +212,9 @@ kits · Load a saved plan. live · Stats from nhwiki play.
   notes                      List numbered notes
   notes edit 1 Stash moved   Replace note 1
   notes delete 1             Delete note 1
-
-Type intrinsics and press Enter. Use ↑/↓ to choose an item and
-Enter to check or uncheck it. Or type a number and press Enter.
-
+intrinsics · ↑/↓ then Enter or type a number to toggle a check.
++ means expected from race, role or gear. x means checked by you.
+XL = experience level. Try Ctrl+X in NetHack if identity is missing.
   intrinsic fire             Toggle fire resistance
   intrinsic fire on          Mark it. Use off to unmark it.
   protection 3               Set your protection bonus

@@ -32,11 +32,15 @@ def read(name):
 class Publisher:
 	def __init__(self,name,*,auto=False):
 		self.auto=auto
+		self.identity=None
+		self.rules=""
 		self.file=path(name)
 		self.last=None
 
 	def update(self,stats,items,equipped,*,notice=""):
 		data=dict(notice=notice,auto=self.auto,pid=os.getpid(),stats=stats,items=items,equipped=equipped)
+		if self.identity:
+			data.update(race=self.identity[0], role=self.identity[1], rules=self.rules)
 		if data==self.last:
 			return
 		self.file.parent.mkdir(mode=0o700,parents=True,exist_ok=True)

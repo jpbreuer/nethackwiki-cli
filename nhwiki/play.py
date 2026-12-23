@@ -7,7 +7,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from . import live, tracker
+from . import live, tracker, innate
 from .runs import Runs
 
 ATTRIBUTES = re.compile(r"\bSt:.*\bDx:.*\bCo:")
@@ -97,7 +97,10 @@ class Observer:
 		if self.error:
 			return
 		try:
-			result = snapshot(self.screen.display)
+			lines = self.screen.display
+			if not self.publisher.identity:
+				self.publisher.identity = innate.identify(lines)
+			result = snapshot(lines)
 			if result:
 				stats, items, gear, notice = result
 				self.ready = True
@@ -150,11 +153,13 @@ def launch(args, wiki):
 	if opts.character:
 		runs.switch(opts.character)
 	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
+	version = innate.rules(binary)
 	layout = None if opts.native else iterm_layout(game)
 	if layout:
-		env = dict(os.environ, NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1")
+		env = dict(os.environ, NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
 		os.execve(layout, [layout, binary, *game], env)
 	observer = Observer(pyte, runs.name)
+	observer.publisher.rules = version
 	code = terminal.run([binary, *game], observer)
 	if observer.error:
 		print("Live tracking stopped. Your manual checks are unchanged.", file=sys.stderr)
