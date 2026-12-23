@@ -13,7 +13,7 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from urllib.parse import quote
 
-from . import __version__, render, store, tracker
+from . import __version__, render, store, tracker, live, companion
 from .guide import CLI_HELP
 from .runs import Runs
 
@@ -138,12 +138,16 @@ def track(args, command, term):
 		with closing(store.connect(args.db)) as db:
 			article(args, db, target, output_width(), saved=True)
 	elif not term and command in ("tracker", *tracker.PANELS):
-		panel = tracker.panel(runs, command)
+		state = live.read(runs.name)
+		if not state.get("auto") or (state.get("session") and state["session"]==runs.snapshot().get("ignored_session")):
+			state = {}
+		with closing(store.connect(args.db)) if command=="nearby" else nullcontext() as db:
+			panel = tracker.panel(runs, command, state, db)
 		display(args, panel.data, "\n".join([panel.title, *panel.lines]))
 	else:
 		needs_wiki = term and (command == "bookmark" or (command == "unbookmark" and not term.isdecimal()))
 		with closing(store.connect(args.db)) if needs_wiki else nullcontext() as db:
-			message = tracker.change(runs, command, term, db=db)
+			message = tracker.change(runs, command, term, db=db, observed=live.read(runs.name) if command in companion.PAGES else {})
 		display(args, runs.snapshot() if args.json else None, message)
 	return 0
 

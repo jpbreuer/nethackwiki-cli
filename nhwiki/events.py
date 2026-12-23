@@ -1,0 +1,118 @@
+"""Recognize a bounded set of visible facts. Do not retain terminal lines."""
+import re
+from uuid import uuid4
+
+GAIN = {
+	"You feel a momentary chill.": "Fire resistance",
+	"You feel wide awake.": "Sleep resistance",
+	"You feel full of hot air.": "Cold resistance",
+	"You feel very firm.": "Disintegration resistance",
+	"Your health currently feels amplified!": "Shock resistance",
+	"You feel healthy.": "Poison resistance",
+	"You feel especially healthy.": "Poison resistance",
+	"You feel very jumpy.": "Teleportation",
+	"You feel in control of yourself.": "Teleport control",
+	"You feel a strange mental acuity.": "Telepathy",
+}
+LOSS = {
+	"You feel warmer.": "Fire resistance",
+	"You feel cooler.": "Cold resistance",
+	"You feel less jumpy.": "Teleportation",
+	"Your senses fail!": "Telepathy",
+	"You feel a little sick!": "Poison resistance",
+	"You feel paranoid.": "Invisibility",
+	"You thought you saw something!": "See invisible",
+	"You feel slower.": "Speed",
+	"You feel clumsy.": "Stealth",
+}
+CONDUCT = {
+	"gone without food": "Foodless",
+	"followed a strict vegan diet": "Vegan",
+	"been vegetarian": "Vegetarian",
+	"been an atheist": "Atheist",
+	"never hit with a wielded weapon": "Weaponless",
+	"been a pacifist": "Pacifist",
+	"been illiterate": "Illiterate",
+	"never genocided any monsters": "Genocideless",
+	"never polymorphed an object": "Polypileless",
+	"never changed form": "Polyselfless",
+	"used no wishes": "Wishless",
+}
+PATTERNS = [
+	("meal", r"You finish eating (?:the |an? |your )?([\w '-]{1,48}) corpse[.!]"),
+	("broken", r"You begin praying to [^.!?]{1,45}[.!]", "Atheist"),
+	("prayed", r"You finish your prayer[.!]"),
+	("taste", r"This ([\w '-]{1,48}) corpse (?:tastes|is) "),
+	("wiped", r"Wiped out (?:all |the )?([\w '-]{1,50})[.!]"),
+	(
+		"near",
+		r"(?:The |A |An )([A-Za-z '-]{2,36}?) (?:hits|bites|stings|misses|claws|kicks|touches|engulfs) you[.!]",
+	),
+	("near", r"You (?:hit|miss|kill|destroy|smite) (?:the |an? )([A-Za-z '-]{2,36})[.!]"),
+	("near", r"You see here (?:an? |the )?([\w +'-]{2,55})[.]"),
+	("broken", r"You have hit with a wielded weapon [1-9]\d* times?", "Weaponless"),
+	("broken", r"You have used [1-9]\d* wish", "Wishless"),
+	("broken", r"You have genocided [1-9]\d* type", "Genocideless"),
+	("broken", r"You have changed form [1-9]\d* time", "Polyselfless"),
+	("broken", r"You have polymorphed [1-9]\d* item", "Polypileless"),
+]
+for kind, phrases in (("gain", GAIN), ("loss", LOSS), ("kept", CONDUCT)):
+	for phrase, value in phrases.items():
+		PATTERNS.append(
+			(kind, re.escape("You have " + phrase if kind == "kept" else phrase), value)
+		)
+
+
+def turn(stats):
+	match = re.search(r"\bT:\s*(\d{1,12})\b", " ".join(stats))
+	return int(match[1]) if match else None
+
+
+class Monitor:
+	def __init__(self):
+		self.session = uuid4().hex
+		self.seq = 0
+		self.events = []
+		self.previous = {}
+		self.tick = None
+
+	def scan(self, lines, stats):
+		now = turn(stats)
+		if now is not None:
+			self.tick = now
+		# Status/inventory and map cells do not belong in the message stream.
+		rows = []
+		for row in lines:
+			if row[1:21] in ("─" * 20, "q" * 20, "-" * 20):
+				if rows:
+					break
+				continue
+			line = row[1:81] if row.startswith(("│", "|", "x")) else row[:80]
+			rows.append(line.strip(" │|"))
+		text = " ".join(" ".join(rows).split())
+		# A centered #conduct dialog may extend into the inventory column.
+		if any("Voluntary challenges:" in row for row in lines):
+			text = " ".join(" ".join(lines).split())
+		found = []
+		for kind, pattern, *constant in PATTERNS:
+			for m in re.finditer(pattern, text):
+				value = constant[0] if constant else (m[1].strip() if m.lastindex else "Prayer")
+				found.append((m.start(), kind, value))
+		counts = {}
+		for _, kind, value in sorted(found):
+			key = (kind, value)
+			counts[key] = counts.get(key, 0) + 1
+			if counts[key] <= self.previous.get(key, 0):
+				continue
+			self.seq += 1
+			self.events.append([self.seq, self.tick, kind, value])
+		self.events = self.events[-80:]
+		# A menu can cover the message window. Keep old matches until play resumes.
+		if not stats or "Voluntary challenges:" in text:
+			for key, count in self.previous.items():
+				if key[0] not in ("kept", "broken"):
+					counts.setdefault(key, count)
+		self.previous = counts
+
+	def payload(self):
+		return dict(session=self.session, events=self.events.copy())

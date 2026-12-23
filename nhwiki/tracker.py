@@ -5,10 +5,10 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import render, store, kit, innate
+from . import render, store, kit, innate, companion
 from .runs import TRAITS, Runs
 
-PANELS = ("bookmarks", "notes", "intrinsics", "characters", "kit", "kits", "live")
+PANELS = ("bookmarks", "notes", "intrinsics", "characters", "kit", "kits", "live", *companion.PAGES)
 FIELDS = {"protection": "Protection bonus", "prayer": "Last prayer turn"}
 
 
@@ -97,7 +97,7 @@ def counters(data):
 		for key, label in FIELDS.items())
 
 
-def panel(runs: Runs, kind, observed=None):
+def panel(runs: Runs, kind, observed=None, db=None):
 	title = f"{kind.capitalize()} · {runs.name}"
 	choices = []
 	if kind == "characters":
@@ -111,7 +111,13 @@ def panel(runs: Runs, kind, observed=None):
 	inventory = (observed or {}).get("items", [])
 	worn = (observed or {}).get("equipped", [])
 	profile, grants = innate.grants(observed)
-	active = list(dict.fromkeys([*traits, *grants]))
+	state = observed or {}
+	if kind in companion.PAGES:
+		lines, choices = companion.show(kind,data,state,db)
+		return Panel(title,lines,choices,lines)
+	gear = companion.equipment(worn)
+	effects = data.get("effects",{})
+	active = list(dict.fromkeys([*traits, *grants, *gear, *(k for k,v in effects.items() if v=="gain")]))
 	rows = kit.rows(data)
 	def mark(row):
 		if row["done"]:
@@ -122,14 +128,15 @@ def panel(runs: Runs, kind, observed=None):
 		choices = list(PANELS)
 		lines = [f"[1] Bookmarks   {len(data['bookmarks'])}", f"[2] Notes       {len(data['notes'])}",
 			f"[3] Intrinsics  {len(active)} of {len(TRAITS)}", "[4] Characters",
-			f"[5] Ascension kit  {progress}", "[6] Saved kits", "[7] Live game", "",
+			f"[5] Ascension kit  {progress}", "[6] Saved kits", "[7] Live game",
+			*[f"[{i}] {label}" for i,label in enumerate(companion.LABELS,8)], "",
 			counters(data), "Active · " + (", ".join(active) or "No intrinsics checked")]
 		if data["notes"]:
 			lines += ["", "Latest note", "  " + data["notes"][-1].replace("\n", "\n  ")]
 		lines += ["", "Type note TEXT to add a note. Type new NAME to keep this run.",
 			"Use reset to clear this character after confirmation."]
 		if observed:
-			lines += ["", "Live game", profile, *observed["stats"]]
+			lines += ["", "Live game", profile, innate.upcoming(observed), companion.timer(data, observed), *observed["stats"]]
 	elif kind == "kit":
 		title = f"Ascension kit · {runs.name} · {progress}"
 		choices = [row["label"] for row in rows]
@@ -143,12 +150,17 @@ def panel(runs: Runs, kind, observed=None):
 		lines += ["", "kit save NAME saves your plan. Select one to load an unchecked copy.",
 			"Loading replaces this run’s checklist. Save your edits first."]
 	elif kind == "live":
+		run = data
 		data = observed or {}
 		lines = (["Live · " + runs.name, profile, *data["stats"], "", "Equipped", *worn,
 			"", "Inventory", *inventory] if data else ["No connected game. Start nhwiki play in another terminal.",
 			f"Use the same profile with nhwiki play --character {shlex.quote(runs.name)}."])
 		if data:
 			summary = ["Expected · " + ", ".join(grants)] if grants else []
+			summary += [innate.upcoming(data), companion.timer(run, data)]
+			for trait in ("Magic resistance","Reflection"):
+				if len(gear.get(trait,[]))==1 and trait not in traits:
+					summary.append(f"Only known {trait.lower()} · {gear[trait][0]}")
 			if data.get("role") in ("Knight", "Priest", "Priestess"):
 				summary.append("#turn · Turn undead")
 			if data.get("role") in ("Priest", "Priestess"):
@@ -160,19 +172,19 @@ def panel(runs: Runs, kind, observed=None):
 	elif kind == "intrinsics":
 		choices = list(TRAITS)
 		lines = [f"[{i}] [{'x' if name in traits else ' '}] {name}" for i, name in enumerate(choices, 1)]
-		sources = {"Magic resistance": ["cloak of magic resistance","gray dragon scale mail","gray dragon scales"],
-			"Reflection": ["amulet of reflection","shield of reflection","silver dragon scale mail","silver dragon scales"],
-			"Speed": ["speed boots"], "Levitation": ["levitation boots","ring of levitation"],
-			"Free action": ["ring of free action"], "Water walking": ["water walking boots"]}
 		for i,name in enumerate(choices):
 			origins = list(grants.get(name, []))
-			if any(kit.matches(source,worn) for source in sources.get(name,[]) + ["ring of " + name]):
+			if effects.get(name)=="gain":
+				origins.append("message")
+			elif effects.get(name)=="loss":
+				lines[i] += " · possible loss"
+			if name in gear:
 				origins.append("gear")
 			if origins:
 				lines[i] = lines[i].replace("[ ]","[+]",1) + " (" + ", ".join(origins) + ")"
 		if profile:
 			title += " · " + profile
-		lines += ["", "x = manual, + = expected from race, role or gear.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
+		lines += ["", "x = manual, + = inferred from race, role, gear or messages.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
 			"Use clear in place of a number to remove it."]
 		data = {key: data[key] for key in ("intrinsics", *FIELDS)}
 		if grants:
@@ -192,8 +204,10 @@ def panel(runs: Runs, kind, observed=None):
 	return Panel(title, lines, choices, data)
 
 
-def change(runs: Runs, command, term, *, db=None, current=""):
+def change(runs: Runs, command, term, *, db=None, current="", observed=None):
 	"""Apply one change. The caller must confirm a reset before calling."""
+	if command in companion.PAGES:
+		return companion.change(runs,command,term,observed or {})
 	if command == "kit":
 		return kit.change(runs,term)
 	if command in ("kits","live"):
@@ -202,7 +216,12 @@ def change(runs: Runs, command, term, *, db=None, current=""):
 		runs.switch(term, new=command == "new")
 		return f"Playing as {runs.name}."
 	if command == "reset":
+		from . import live
+		session = live.read(runs.name).get("session")
 		runs.reset(term or None)
+		if session:
+			with runs._edit() as fresh:
+				fresh["ignored_session"] = session
 		return f"Started a fresh run for {runs.name}."
 	if command in ("bookmark", "unbookmark"):
 		if command == "unbookmark" and term.isdecimal():

@@ -281,7 +281,27 @@ class TrackerTests(unittest.TestCase):
 			self.type_command("live on")
 			self.assertIsNone(reader.selected)
 			self.type_command("tracker")
-			self.assertEqual(len(reader.layout.links),7)
+			self.assertEqual(len(reader.layout.links),15)
 			self.type_command("live off")
 			self.assertFalse(reader.watching)
+			pub.close()
+
+	@unittest.skipUnless(test_screen.curses, "requires curses")
+	def test_companion_navigation_and_removal_warning(self):
+		from nhwiki import live
+		with patch.dict(os.environ, HOME=str(self.state.parent)):
+			pub = live.Publisher("Hero",auto=True)
+			pub.monitor.scan(["The frost bat bites you!"], ["T:14"])
+			pub.update(["T:14"],["wand"],["cloak of magic resistance"])
+			reader=self.terminal()
+			self.ui.key("\x12")
+			self.type_command("15")
+			self.assertEqual(reader.view.kind,"nearby")
+			self.ui.key("\r")
+			self.assertEqual(reader.view.title,"Frost bat")
+			self.ui.key(test_screen.curses.KEY_LEFT)
+			self.assertEqual(reader.view.kind,"nearby")
+			pub.update(["T:15"],["wand"],[])
+			self.assertTrue(reader.poll_live())
+			self.assertIn("Magic resistance",reader.message)
 			pub.close()

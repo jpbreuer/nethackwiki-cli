@@ -101,10 +101,14 @@ class Observer:
 			if not self.publisher.identity:
 				self.publisher.identity = innate.identify(lines)
 			result = snapshot(lines)
+			self.publisher.monitor.scan(lines, result[0] if result else [])
 			if result:
 				stats, items, gear, notice = result
 				self.ready = True
 				self.publisher.update(stats, items, gear, notice=notice)
+			elif self.ready and self.publisher.last:
+				prev = self.publisher.last
+				self.publisher.update(prev["stats"],prev["items"],prev["equipped"],notice=prev["notice"])
 			elif not self.ready:
 				self.publisher.update([], [], [], notice="Waiting for horizontal NetHack status. Manual tracking is available.")
 		except Exception:

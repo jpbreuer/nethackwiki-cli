@@ -64,12 +64,14 @@ def identify(lines):
 	return None
 
 
-def grants(state):
+def grants(state, *, future=False):
 	"""Return a profile label and all applicable sources, without changing saved checks."""
 	if not state:
-		return "", {}
+		return "" if future else ("", {})
 	race, role = state.get("race"), state.get("role")
 	if race not in tuple(RACES) or role not in (*ROLES, *NAMES):
+		if future:
+			return ""
 		return "Race and role unknown. Try Ctrl+X in NetHack.", {}
 	key = NAMES.get(role, role)
 	version = state.get("rules")
@@ -85,9 +87,22 @@ def grants(state):
 	label = f"{race} · {role} · XL {level or '?'}"
 	if key in OLD and version not in ("3.6", "5.0"):
 		label += " · shared rules only"
+	if future:
+		if not level:
+			return "Show experience level to predict the next grant."
+		pending = [(n, name, origin) for origin, abilities in ((race, RACES[race]), (role, table))
+			for name, n in abilities.items() if n > level]
+		if not pending:
+			return "No further known level grants."
+		first = min(pending)[0]
+		return f"Next XL {first} · " + ", ".join(f"{name} ({origin})" for n,name,origin in pending if n==first)
 	sources = {}
 	for origin, abilities in ((race, RACES[race]), (role, table)):
 		for name, threshold in abilities.items():
 			if threshold <= max(1, level):
 				sources.setdefault(name, []).append(f"{origin} XL {threshold}")
 	return label, sources
+
+
+def upcoming(state):
+	return grants(state, future=True)

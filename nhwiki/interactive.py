@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from . import render, store, tracker, kit, live
+from . import render, store, tracker, kit, live, companion
 from .find import Find
 from .guide import plain_help
 from .runs import Runs
@@ -76,7 +76,7 @@ class Browser:
 			if self.menu and self.menu.kind in ("tracker", "kit"):
 				self.panel(self.menu.kind)
 			return
-		if backward and self.current and self.current.parent and self.current.parent.kind == "kit-items":
+		if backward and self.current and self.current.parent and self.current.parent.kind in ("kit-items","nearby"):
 			self.menu = self.current.parent
 			self.current = self.current.return_to
 			if self.current:
@@ -178,7 +178,7 @@ class Browser:
 		if view.kind == "kits":
 			self.track("kit", "use " + target)
 			return
-		if view.kind == "kit-items":
+		if view.kind in ("kit-items","nearby"):
 			previous = self.current
 			self.open(target, follow=True)
 			self.current.parent = view
@@ -195,13 +195,24 @@ class Browser:
 		current = data if self.watching or data.get("auto") is True else {}
 		if current == self.observed:
 			return False
+		if current and current.get("session") and self.runs.snapshot().get("ignored_session")==current["session"]:
+			current = {}
+			if not self.observed:
+				return False
+		if current and self.observed and current.get("pid")==self.observed.get("pid"):
+			before = companion.equipment(self.observed.get("equipped",[]))
+			after = companion.equipment(current["equipped"])
+			lost = [name for name in ("Magic resistance","Reflection") if name in before and name not in after]
+			if lost:
+				self.notify("Check gear · no visible source of " + ", ".join(lost))
+		companion.ingest(self.runs,current)
 		self.observed = current
 		return True
 
 	def panel(self, kind):
 		self.load_runs()
 		self.poll_live()
-		data = tracker.panel(self.load_runs(), kind, self.observed)
+		data = tracker.panel(self.load_runs(), kind, self.observed, self.db)
 		if kind == "live" and self.watching and not self.observed:
 			data.lines[0] = "Waiting for this character’s companion file…"
 		if kind == "bookmarks":
@@ -274,7 +285,7 @@ class Browser:
 			data = runs.snapshot()
 			lines = [f"Clear all run data for {runs.name}?", "",
 				f"This removes {len(data['bookmarks'])} bookmarks and {len(data['notes'])} notes.",
-				"Clears kit, intrinsics, protection and prayer. Saved kits stay.",
+				"Clears kit, intrinsics and all companion records. Saved kits stay.",
 				f"The new run will be named {term or runs.name}. Other characters stay saved.", "",
 				"Type yes and press Enter to reset, or no to cancel."]
 			self.menu = View("Confirm reset", lines, [], "reset", target=term, parent=self.menu)
@@ -284,7 +295,12 @@ class Browser:
 			self.panel(command)
 		else:
 			current = self.current.target if self.current else ""
-			self.notify(tracker.change(runs, command, term, db=self.db, current=current))
+			if command in companion.PAGES:
+				self.poll_live()
+			self.notify(tracker.change(runs, command, term, db=self.db, current=current, observed=self.observed))
+			if command in companion.PAGES:
+				self.panel(command)
+				return
 			if command == "kit":
 				self.panel("kit")
 				return

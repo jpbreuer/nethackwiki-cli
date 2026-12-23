@@ -1,4 +1,5 @@
 """Optional, local latest-state file. Never copy messages, keys or map cells."""
+from .events import Monitor
 import hashlib
 import json
 import os
@@ -21,6 +22,17 @@ def read(name):
 		for field in ("stats","items","equipped"):
 			if not isinstance(data.get(field),list) or not all(isinstance(v,str) and v.isprintable() for v in data[field]):
 				return {}
+		if "events" in data:
+			if not isinstance(data.get("session"), str) or not isinstance(data["events"], list):
+				return {}
+			for entry in data["events"]:
+				if not isinstance(entry, list) or len(entry)!=4:
+					return {}
+				seq,tick,kind,value = entry
+				if type(seq)!=int or (tick is not None and type(tick)!=int):
+					return {}
+				if not all(isinstance(s,str) and s.isprintable() and len(s)<=80 for s in (kind,value)):
+					return {}
 		notice = data.get("notice", "")
 		if not isinstance(notice, str) or (notice and not notice.isprintable()):
 			return {}
@@ -33,12 +45,14 @@ class Publisher:
 	def __init__(self,name,*,auto=False):
 		self.auto=auto
 		self.identity=None
+		self.monitor=Monitor()
 		self.rules=""
 		self.file=path(name)
 		self.last=None
 
 	def update(self,stats,items,equipped,*,notice=""):
 		data=dict(notice=notice,auto=self.auto,pid=os.getpid(),stats=stats,items=items,equipped=equipped)
+		data.update(self.monitor.payload())
 		if self.identity:
 			data.update(race=self.identity[0], role=self.identity[1], rules=self.rules)
 		if data==self.last:

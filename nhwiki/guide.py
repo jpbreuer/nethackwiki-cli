@@ -27,6 +27,9 @@ nhwiki saves changes locally and remembers your last character.
   nhwiki notes             List notes. Use notes edit N TEXT or notes delete N.
   nhwiki kit              Ascension checklist. Try nhwiki kit help.
   nhwiki intrinsics        Show the checklist
+  nhwiki -i nearby         Open articles for recent monsters and visible gear
+  nhwiki -i tracker        Meals, abilities, gear, prayers, dungeon, genocides,
+                           conducts and nearby articles
   nhwiki intrinsic fire    Toggle fire resistance. Add on or off to set it.
   nhwiki protection N      Record the bonus. Use clear to unset it.
   nhwiki prayer TURN       Record your last prayer. Use clear to unset it.
@@ -67,6 +70,10 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
 kit · check off gear by number. kit open N lists articles.
 kit help · edit rows and save templates. kits · choose one.
 live · show stats from nhwiki play. live off disconnects.
+meals · inferred changes. abilities · next level grants. gear · risks.
+prayers · reminder. dungeon add stash · current level note.
+genocides plan lich · set a goal. conducts · read #conduct results.
+nearby · choose a monster or item to open its article.
 
 Each character keeps its own bookmarks, notes and tracker.
   tracker              See the current character and choose a list
@@ -207,7 +214,8 @@ You can also type these commands and press Enter.
 In your shell, try nhwiki bookmarks or nhwiki bookmarks 1."""),
 	("Notes and intrinsics", """\
 kit · Enter checks a row, → opens item choices. kit help edits.
-kits · Load a saved plan. live · Stats from nhwiki play.
+Ctrl+R · meals, abilities, gear, prayers, dungeon, genocides,
+conducts and nearby. Use #conduct in NetHack. live shows stats.
   note Stash on Dlvl 4       Add a note for this character
   notes                      List numbered notes
   notes edit 1 Stash moved   Replace note 1

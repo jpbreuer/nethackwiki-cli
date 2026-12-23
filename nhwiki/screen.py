@@ -4,7 +4,7 @@ import curses
 import os
 import sqlite3
 
-from . import render
+from . import render, companion
 from .guide import GUIDE
 from .interactive import initial_command
 from .layout import Layout, cell_width, clip
@@ -311,7 +311,7 @@ def _loop(window, db, initial, limit):
 			try:
 				key = get_key(window)
 			except curses.error:
-				if poll and r.poll_live() and r.menu and r.menu.kind in ("live", "tracker", "kit", "intrinsics"):
+				if poll and r.poll_live() and r.menu and r.menu.kind in ("live", "tracker", "kit", "intrinsics", *companion.PAGES):
 					r.panel(r.menu.kind)
 				continue
 			if not terminal.key(key):

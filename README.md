@@ -304,8 +304,10 @@ By default the launcher runs the nethack executable on PATH, bypassing shell ali
 It forwards your terminal input, game output and resize events without
 editing your config or sending game commands. It parses a copy of the
 game’s terminal output in memory. A private file under
-`~/.local/share/nhwiki/live/` holds only the latest status, visible items,
-equipment and connection details. Disconnecting the reader leaves this
+`~/.local/share/nhwiki/live/` holds the latest status, visible items,
+equipment, connection details and up to 80 recognized events. The reader saves
+deduplicated tracker entries in this character’s local database. No raw
+messages are logged. Recent encounter names expire with the live session. Disconnecting the reader leaves this
 file active until the game exits. An abnormal exit can leave a stale file.
 There is no screen recording, keystroke log, save parsing or network access
 by the launcher.
@@ -319,6 +321,24 @@ level, only starting grants are inferred. These are standard NetHack 5.0
 and 3.6 rules, including Knight jumping. They cannot confirm temporary
 suppression, polymorph effects or properties gained from food. If the
 version is unknown, only shared grants appear.
+
+### Live companion panels
+
+Press Ctrl+R and select a panel or type its command. Keep the reader open
+while you play. Only visible English messages are recognized. Repeated,
+obscured or fast messages can be missed. These are clues, not a game audit.
+Turn on `OPTIONS=time` in NetHack to see turn numbers.
+
+| Command | Use |
+| --- | --- |
+| `meals` | View tastes, finished corpses and likely intrinsic gains or losses. A message can have other causes. Use `meals clear Fire resistance` to dismiss a marker. Manual checks stay separate. |
+| `abilities` | See race and role grants and the next experience level that adds one. |
+| `gear` | Check which equipped items are the only known sources of properties before taking them off. |
+| `prayers` | Compare the last visible prayer completion with the current turn. Change the 1,000-turn reminder with `prayers interval 1200`. Use `prayer 840` to correct a turn. This interval is a reminder, never a guarantee. |
+| `dungeon` | Set `dungeon branch Mines` if the status only says Dlvl. Use `dungeon add altar` or `dungeon add Mines 4 &#124; stash`. Use `dungeon branch clear` when you leave. |
+| `genocides` | Track visible wipeouts against `genocides plan master lich`. Correct with `genocides add NAME` or `genocides remove NAME`. |
+| `conducts` | Open #conduct in NetHack. Listed conducts are observations at a turn. Missing entries do not prove a violation. Correct with `conducts broken Vegan`, `conducts kept Vegan` or `conducts clear Vegan`. |
+| `nearby` | Choose a recent monster, ground item or inventory item with ↑/↓ and Enter. Press ← to return. Only matching local titles and aliases appear. No monster is inferred from a map glyph. |
 
 For best results use the English curses interface with horizontal stats
 and a permanent right inventory (`OPTIONS=perm_invent`). Widen the pane
