@@ -7,7 +7,7 @@ customizable ascension kit and intrinsics checklist for each character. The wiki
 
 ![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](https://raw.githubusercontent.com/jpbreuer/nethackwiki-cli/main/docs/nhwiki-demo.gif)
 
-The demo shows `nhwiki play --custom-layout` on the left. Installing `nhwiki` adds
+The demo shows `nhwiki play --live --custom-layout` on the left. Installing `nhwiki` adds
 the reader on the right and leaves your game settings alone.
 
 ```console
@@ -33,7 +33,9 @@ nhwiki -i
 Use Python 3.9 or later with SQLite full-text search (FTS5).
 The reader uses only the standard library. For optional [live tracking](#optional-live-game-view)
 on macOS or Linux, install with `pip install -U 'nhwiki[live]'` instead.
-Run `nhwiki play` to open the game and [dashboard](#dashboard-splits).
+**Tracking is manual by default.** Run `nhwiki play` for the game and
+[manual tracker](#manual-tracking). Only `nhwiki play --live` observes
+game output. Installing the live extra alone never enables observation.
 
 If your Python is managed by your operating system, use a virtual environment,
 `pipx install nhwiki`, or Homebrew.
@@ -104,7 +106,7 @@ In your shell, `nhwiki help` and `nhwiki --help` work without a database.
 | Ctrl+B | Bookmark the open article or section for this character. |
 | Ctrl+L | List this character's bookmarks. |
 | Ctrl+R | Open the character tracker. |
-| F2 or Ctrl+T | Open the live dashboard. |
+| F2 or Ctrl+T | Open the tracker, or the dashboard in live mode. |
 | ↓ / ↑ | Select the next or previous link in reading order. |
 | Enter or → | Follow the selected link, result or menu item. |
 | ← or Backspace | Go back to the same text and selection. |
@@ -271,8 +273,8 @@ across characters and survive a reset. They contain no progress.
 
 ### Manual tracking
 
-Run `nhwiki --manual -i tracker` alongside a game you start yourself.
-On macOS or Linux, `nhwiki play --manual` can open that tracker in a
+Run `nhwiki -i tracker` alongside a game you start yourself.
+On macOS or Linux, `nhwiki play` can open that tracker in a
 split and start NetHack directly. It uses the game's own layout and
 needs no live extra. It never routes game output through nhwiki, creates
 a live file or reads one. F2 opens the manual tracker. The `live on`
@@ -283,7 +285,7 @@ Try `note stash on Dlvl 4`, `intrinsic fire on`, `prayer 850` or
 `protection 2`. Your existing character records are preserved. Use
 `new NAME` for a fresh record. Close any earlier live session separately.
 
-To use manual mode for every command in your shell, run
+To block even explicit requests for live tracking in this shell, run
 `export NHWIKI_MANUAL=1`. Run `unset NHWIKI_MANUAL` to restore the
 usual behavior for future launches. For a single command, try
 `nhwiki --manual intrinsics`.
@@ -297,27 +299,27 @@ the reader and manual checklists. Use pip or Homebrew for live tracking.
 
 ```sh
 python3 -m pip install -U 'nhwiki[live]'
-nhwiki play
+nhwiki play --live
 ```
 
-If the dashboard did not open, run `nhwiki -i dashboard` in another terminal. The **Live** indicator shows the
+If the dashboard did not open, run `nhwiki --live -i dashboard` in another terminal. The **Live** indicator shows the
 connection. Type `live` for stats and equipment, `kit` for carried items,
 or `intrinsics` for likely equipment effects. The full-screen reader
 checks for changes every 0.75 seconds. In plain mode reopen the panel.
-Use `live off` to disconnect this reader and `live on` to reconnect.
+Only a reader started with `--live` can connect. Use `live off` to disconnect this reader and `live on` to reconnect.
 Launching NetHack normally skips the companion.
 
 By default both commands use your current nhwiki character. To select a
 different tracker profile before starting the reader, run
-`nhwiki play --character Ada`. This label does not rename your NetHack
+`nhwiki play --live --character Ada`. This label does not rename your NetHack
 character. An already open reader can switch with `character Ada`.
 Use one game per profile. Pass options to the game after `--`, for
-example `nhwiki play -- -u Ada`.
+example `nhwiki play --live -- -u Ada`.
 
 ### Dashboard splits
 
 `nhwiki play` tries to keep the game focused on the left and open the
-dashboard on the right. Start with at least 112 columns. Wider panes
+manual tracker on the right. With `--live` the dashboard opens instead. Start with at least 112 columns. Wider panes
 help NetHack show full item names. If NetHack cuts off the worn or
 wielded label, the dashboard may miss that equipment.
 
@@ -330,12 +332,12 @@ wielded label, the dashboard may miss that equipment.
 
 You can select `--split auto`, `tmux`, `iterm2`, `kitty` or `wezterm`.
 In other terminals, nhwiki offers tmux if installed. If no split opens,
-run `nhwiki -i dashboard` separately. Use `--no-split` or set
+run `nhwiki -i tracker` or `nhwiki --live -i dashboard` separately. Use `--no-split` or set
 `NHWIKI_SPLIT=0` to skip automatic splitting.
 
 ### Optional game layout
 
-NetHack keeps its usual layout by default. Try `nhwiki play --custom-layout`
+NetHack keeps its usual layout by default. Try `nhwiki play --live --custom-layout`
 with an English curses build for messages and equipped items above the
 dungeon, a vertical inventory and plain ASCII walls. Allow at least 104
 game columns for the sidebar. Ctrl+] toggles the map view and Page Up
@@ -344,14 +346,14 @@ game only. If NETHACKOPTIONS points to a file, use `--native` instead.
 The live extra supports text maps. For a scaled map in iTerm2 on macOS
 install `pip install -U 'nhwiki[layout]'` with Pillow and use Menlo.
 
-In iTerm2 outside tmux and screen, nhwiki still honors an existing
+With `--live` in iTerm2 outside tmux and screen, nhwiki honors an existing
 `~/.local/lib/nhwiki/iterm-layout` launcher. Use `--native` to bypass it
 or `--custom-layout` to choose the bundled version. Both work with
 `--no-split` or a selected split.
 
 ### How tracking works
 
-By default the launcher runs the nethack executable on PATH, bypassing shell aliases.
+With `--live` the launcher runs the nethack executable on PATH, bypassing shell aliases.
 It forwards your terminal input, game output and resize events without
 editing your config or sending game commands. It parses a copy of the
 game’s terminal output in memory. A private file under
@@ -376,7 +378,7 @@ version is unknown, only shared grants appear.
 
 ### Live dashboard
 
-Start `nhwiki play` and look for the dashboard on the right. In the
+Start `nhwiki play --live` and look for the dashboard on the right. In the
 full-screen reader press F2 or Ctrl+T. The dashboard refreshes while idle.
 Choose a row with ↑/↓ and Enter, then press ← to return. MR and Refl are
 magic resistance and reflection. A question mark means no known source.

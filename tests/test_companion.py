@@ -36,6 +36,8 @@ class CompanionTests(unittest.TestCase):
 		tracker.change(self.runs, cmd, term, observed=self.state)
 
 	def test_meal_and_loss(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		self.runs.trait("Telepathy", True)
 		self.scan("You finish eating the floating eye corpse.", "You feel a strange mental acuity.")
 		self.assertIn("floating eye", self.view("meals"))
@@ -47,6 +49,8 @@ class CompanionTests(unittest.TestCase):
 		self.assertEqual(self.runs.snapshot()["intrinsics"], ["Telepathy"])
 
 	def test_next(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		self.assertIn("XL 4 · Sleep resistance", self.view("abilities"))
 		self.state["stats"] = ["Xp:4"]
 		self.assertEqual(innate.upcoming(self.state), "Next XL 15 · Warning (Wizard)")
@@ -54,6 +58,8 @@ class CompanionTests(unittest.TestCase):
 		self.assertNotIn("Next XL", self.view("abilities"))
 
 	def test_equipment(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		self.state["equipped"] = ["uncursed shield of reflection"]
 		self.assertIn("Reflection · only known source", self.view("gear"))
 		self.state["equipped"].append("amulet of reflection")
@@ -62,6 +68,8 @@ class CompanionTests(unittest.TestCase):
 		self.assertNotIn("Reflection ·", self.view("gear"))
 
 	def test_prayer_completion_once(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		self.scan("You begin praying to Anhur.")
 		self.assertIsNone(self.runs.snapshot()["prayer"])
 		for _ in range(3):
@@ -121,6 +129,8 @@ class CompanionTests(unittest.TestCase):
 		self.assertEqual(companion.nearby(self.state, db), ["Grid bug", "Long sword"])
 
 	def test_reopen_and_reset(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		with patch.dict(os.environ, HOME=str(self.runs.path.parent)):
 			pub = live.Publisher("Hero", auto=True)
 			pub.monitor.scan(["You finish your prayer."], ["T:25"])

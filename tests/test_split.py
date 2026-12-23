@@ -51,7 +51,7 @@ class SplitTests(unittest.TestCase):
 			size.assert_not_called()
 			split.start("kitty", [], "wiki", "state", "Hero")
 			pane.assert_called_once()
-			self.assertIn("nhwiki -i dashboard", stderr.write.call_args_list[0].args[0])
+			self.assertIn("nhwiki --manual -i tracker", stderr.write.call_args_list[0].args[0])
 
 	@patch.dict(os.environ, {}, clear=True)
 	@patch("os.get_terminal_size", return_value=os.terminal_size((180,40)))
@@ -59,7 +59,7 @@ class SplitTests(unittest.TestCase):
 	@patch("builtins.input", return_value="y")
 	@patch("os.execvp", side_effect=SystemExit)
 	def test_offer_tmux(self, execute, prompt, which, size):
-		args = ["--custom-layout","--character","Ada","--","-u","Ada"]
+		args = ["--live","--custom-layout","--character","Ada","--","-u","Ada"]
 		with self.assertRaises(SystemExit):
 			split.start("auto", args, "wiki", "state", "Ada")
-		self.assertEqual(execute.call_args.args[1][-7:], ["play", *args])
+		self.assertEqual(execute.call_args.args[1][-8:], ["play", *args])

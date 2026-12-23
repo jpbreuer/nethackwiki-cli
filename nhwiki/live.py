@@ -8,11 +8,23 @@ import tempfile
 from pathlib import Path
 
 
-manual = ContextVar("manual", default=False)
+manual = ContextVar("manual", default=True)
 
 
 def manual_only():
 	return manual.get() or os.getenv("NHWIKI_MANUAL") == "1"
+
+
+def tracking_options(parser):
+	mode = parser.add_mutually_exclusive_group()
+	mode.add_argument("--manual", action="store_true", help="manual tracking (default)")
+	mode.add_argument("--live", action="store_true", help="opt into automatic tracking for this session")
+
+
+def select_mode(options, parser):
+	if options.live and os.getenv("NHWIKI_MANUAL") == "1":
+		parser.error("Unset NHWIKI_MANUAL before using --live.")
+	return manual.set(not options.live)
 
 
 def path(name):

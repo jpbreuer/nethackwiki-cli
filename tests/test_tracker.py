@@ -256,7 +256,7 @@ class TrackerTests(unittest.TestCase):
 			pub=live.Publisher("Hero")
 			pub.update(["HP:8"],["+0 cloak of magic resistance","uncursed skeleton key"],["+0 cloak of magic resistance"])
 			self.assertNotIn("[+]",self.session("kit","q"))
-			out=self.session("live on","kit","intrinsics","q")
+			out=self.session("live on","kit","intrinsics","q",args=("--live","-i"))
 			self.assertIn("[+] Unlocking tool",out)
 			self.assertIn("[+] Magic resistance (gear)",out)
 			self.assertNotIn("kit",self.profile())
@@ -274,6 +274,7 @@ class TrackerTests(unittest.TestCase):
 	@unittest.skipUnless(test_screen.curses, "requires curses")
 	def test_live_status_is_not_a_menu_choice(self):
 		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		with patch.dict(os.environ, {"HOME":str(self.state.parent)}):
 			pub=live.Publisher("Hero")
 			pub.update(["[Hero the Evoker] St:11","HP:9"],[],[])
@@ -289,6 +290,7 @@ class TrackerTests(unittest.TestCase):
 	@unittest.skipUnless(test_screen.curses, "requires curses")
 	def test_companion_navigation_and_removal_warning(self):
 		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		with patch.dict(os.environ, HOME=str(self.state.parent)):
 			pub = live.Publisher("Hero",auto=True)
 			pub.monitor.scan(["The frost bat bites you!"], ["T:14"])
@@ -308,6 +310,8 @@ class TrackerTests(unittest.TestCase):
 
 	@unittest.skipUnless(test_screen.curses, "requires curses")
 	def test_dashboard_return_and_resize(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		reader=self.terminal()
 		self.ui.key(test_screen.curses.KEY_F2)
 		self.ui.draw()

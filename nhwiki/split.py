@@ -53,15 +53,20 @@ def open_pane(kind, cmd, marker, width):
 		invoke("wezterm", "cli", "activate-pane", "--pane-id", target)
 
 
-def start(mode, args, wiki, state, name, *, manual=False):
+def start(mode, args, wiki, state, name, *, manual=True):
 	if mode == "off" or (mode == "auto" and os.getenv("NHWIKI_SPLIT") == "0"):
 		return
 	kind = detect(os.environ) if mode == "auto" else mode
 	width = os.get_terminal_size(0).columns
 	paths = [str(Path.home()), str(Path(wiki).resolve()), str(Path(state).resolve())]
 	token = base64.urlsafe_b64encode(json.dumps(paths).encode()).decode()
-	cmd = [sys.executable, "-I", str(Path(__file__).absolute().with_name("_pane.py")), token]
-	reader = ["--manual", "-i", "tracker"] if manual else ["-i", "dashboard"]
+	helper = Path(__file__).absolute().with_name("_pane.py")
+	cmd = [sys.executable, "-I", str(helper), token]
+	if helper.parent.parent.is_file():
+		# Python cannot execute a file inside a standalone zip archive by path.
+		bootstrap = "import sys,runpy; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('nhwiki._pane',run_name='__main__')"
+		cmd = [sys.executable, "-I", "-c", bootstrap, str(helper.parent.parent), token]
+	reader = ["--manual", "-i", "tracker"] if manual else ["--live", "-i", "dashboard"]
 	marker = hashlib.sha256((token + str(manual) + name).encode()).hexdigest()[:20]
 	try:
 		if width < 112:
@@ -72,7 +77,7 @@ def start(mode, args, wiki, state, name, *, manual=False):
 				kind = "tmux"
 		if kind == "tmux" and not os.getenv("TMUX"):
 			os.execvp("tmux", ["tmux", "-L", "nhwiki-" + uuid.uuid4().hex, "new-session",
-				"-s", "nhwiki", *cmd, "play", *(["--manual"] if manual and "--manual" not in args else []), *args])
+				"-s", "nhwiki", *cmd, "play", *args])
 		if kind:
 			open_pane(kind, [*cmd, *reader], marker, width)
 			return
@@ -110,7 +115,7 @@ on run argv
 						try
 							tell dashboardPane
 								set variable named "user.nhwikiSource" to tagValue
-								set name to "nhwiki · Dashboard"
+								set name to "nhwiki"
 							end tell
 						end try
 						if adjustWidth then

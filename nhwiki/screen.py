@@ -20,7 +20,7 @@ Type an article title or a command at the prompt below.
   titles wand of         Search titles and aliases
   character Ada          Start or resume a character
   kit                    Check your ascension kit
-  dashboard              Live summary and shortcuts (Ctrl+T)
+  tracker                Check intrinsics and kit (Ctrl+R)
 
 Ctrl+B saves this page. Ctrl+L lists bookmarks. Ctrl+R opens the tracker.
 

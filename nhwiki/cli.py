@@ -38,7 +38,7 @@ def parser():
 	p.add_argument("-n", "--limit", type=int, default=10, help="maximum results (default 10)")
 	p.add_argument("--yes", action="store_true", help="confirm clearing this character with reset")
 	p.add_argument("--json", action="store_true", help="output JSON for scripts")
-	p.add_argument("--manual", action="store_true", help="use only manual tracking, even if a game is connected")
+	live.tracking_options(p)
 	p.add_argument("--plain", action="store_true", help="use the line prompt in interactive mode")
 	p.add_argument("--no-pager", action="store_true", help="print directly to the terminal")
 	p.add_argument("--db", type=Path, default=default_path(), help="database path (or set NHWIKI_DB)")
@@ -220,7 +220,7 @@ def main(argv=None):
 			from .play import launch
 			return launch(args[1:], default_path())
 		options = p.parse_intermixed_args(argv)
-		token = live.manual.set(options.manual)
+		token = live.select_mode(options, p)
 		try:
 			return run(options, p)
 		finally:

@@ -121,7 +121,7 @@ def summary(data, state, width):
 			fit(f"{gauge('HP')}  {gauge('Pw')}  AC {stat('AC')}"),
 		]
 	else:
-		lines += ["Waiting for nhwiki play", "Saved checks and notes"]
+		lines += ["Waiting for nhwiki play --live", "Saved checks and notes"]
 	choices = []
 
 	def row(name, label, value):

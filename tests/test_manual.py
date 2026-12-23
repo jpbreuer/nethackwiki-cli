@@ -28,7 +28,7 @@ class ManualTests(unittest.TestCase):
 				self.assertEqual(cli.main(["--manual", *cmd.split()]), 0)
 		self.assertIn("[x] Fire resistance", output.getvalue())
 		self.assertIn("stash", output.getvalue())
-		self.assertFalse(live.manual_only())
+		self.assertTrue(live.manual_only())
 
 	@patch.dict(os.environ, NHWIKI_MANUAL="1")
 	@patch("nhwiki.live.read", side_effect=AssertionError)
@@ -58,7 +58,7 @@ class ManualTests(unittest.TestCase):
 	@patch("nhwiki.split.start")
 	@patch("os.execv")
 	def test_direct_launch(self, execute, start, *_):
-		play.launch(["--manual","--character","Ada","--","-u","Val"], self.wiki)
+		play.launch(["--character","Ada","--","-u","Val"], self.wiki)
 		execute.assert_called_once_with("/bin/nethack", ["/bin/nethack","-u","Val"])
 		self.assertTrue(start.call_args.kwargs["manual"])
 
@@ -69,6 +69,7 @@ class ManualTests(unittest.TestCase):
 		for manual in (False, True):
 			split.start("tmux", [], self.wiki, "state", "Ada", manual=manual)
 		first, second = pane.call_args_list
+		self.assertEqual(first.args[1][-3:], ["--live","-i","dashboard"])
 		self.assertNotEqual(first.args[2], second.args[2])
 		self.assertEqual(second.args[1][-3:], ["--manual","-i","tracker"])
 
@@ -77,9 +78,31 @@ class ManualTests(unittest.TestCase):
 		game.update(["T:932"], ["a key"], [])
 		before = game.file.read_bytes()
 		with redirect_stdout(io.StringIO()) as output:
-			self.assertEqual(cli.main(["--manual", "tracker"]), 0)
+			self.assertEqual(cli.main(["tracker"]), 0)
 		self.assertNotIn("T:932", output.getvalue())
 		self.assertEqual(before, game.file.read_bytes())
 		with redirect_stdout(io.StringIO()) as output:
-			self.assertEqual(cli.main(["tracker"]), 0)
+			self.assertEqual(cli.main(["--live", "tracker"]), 0)
 		self.assertIn("T:932", output.getvalue())
+
+	def test_no_implicit_opt_in(self):
+		with redirect_stdout(io.StringIO()), patch("nhwiki.live.read", side_effect=AssertionError):
+			db = sqlite3.connect(self.wiki)
+			self.addCleanup(db.close)
+			reader = interactive.Browser(db, 10)
+			reader.track("live", "on")
+			reader.panel("dashboard")
+			self.assertFalse(reader.watching)
+			self.assertEqual(reader.menu.kind, "tracker")
+			self.assertEqual(cli.main(["intrinsics"]), 0)
+
+	def test_require_exact_flag(self):
+		from contextlib import redirect_stderr
+		with redirect_stderr(io.StringIO()):
+			for args in (["play","--liv"], ["--liv","tracker"], ["play","--live","--manual"],
+					["play","--custom-layout"], ["--live","--manual","tracker"]):
+				with self.assertRaises(SystemExit) as result:
+					cli.main(args)
+				self.assertEqual(result.exception.code, 2)
+			with patch.dict(os.environ, NHWIKI_MANUAL="1"), self.assertRaises(SystemExit):
+				cli.main(["--live","tracker"])

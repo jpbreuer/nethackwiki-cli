@@ -2,12 +2,12 @@
 
 CLI_HELP = """\
   nhwiki update [FILE]     Download the wiki or import XML or XML.gz
-  nhwiki play              Run NetHack with optional [live] tracking
-  nhwiki play --manual     Run NetHack directly beside a manual tracker
-  nhwiki --manual -i tracker  Ignore live data and check items yourself
-  nhwiki play --split tmux Open the dashboard alongside NetHack
+  nhwiki play              Run NetHack beside a manual tracker
+  nhwiki play --live       Opt into game observation and the dashboard
+  nhwiki -i tracker        Check items yourself (default)
+  nhwiki play --split tmux Open the tracker alongside NetHack
   nhwiki play --no-split   Keep the game in one pane
-  nhwiki play --custom-layout  Show messages, equipment and inventory
+  nhwiki play --live --custom-layout  Use the optional curses layout
   nhwiki play --native     Use NetHack's own layout
   nhwiki info              Check the local copy and its location
   nhwiki -i [TITLE]        Start browsing with optional article TITLE
@@ -33,9 +33,9 @@ nhwiki saves changes locally and remembers your last character.
   nhwiki notes             List notes. Use notes edit N TEXT or notes delete N.
   nhwiki kit              Ascension checklist. Try nhwiki kit help.
   nhwiki intrinsics        Show the checklist
-  nhwiki -i dashboard      Live overview (F2), monsters and remembered bags
-  nhwiki -i nearby         Open articles for recent monsters and visible gear
-  nhwiki -i tracker        Meals, abilities, gear, prayers, dungeon, genocides,
+  nhwiki --live -i dashboard      Live overview (F2), monsters and remembered bags
+  nhwiki --live -i nearby         Open articles for recent monsters and visible gear
+  nhwiki --live -i tracker Meals, abilities, gear, prayers, dungeon, genocides,
                            conducts and nearby articles
   nhwiki intrinsic fire    Toggle fire resistance. Add on or off to set it.
   nhwiki protection N      Record the bonus. Use clear to unset it.
@@ -76,7 +76,7 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
 
 kit · check off gear by number. kit open N lists articles.
 kit help · edit rows and save templates. kits · choose one.
-live off disconnects. Start with --manual to disable tracking.
+live off disconnects. Only --live allows live on.
 dashboard · see a summary. monsters · possible matches. bags · last contents.
 Use #overview to refresh your branch and #conduct to check conduct in NetHack.
 meals · inferred changes. abilities · next level grants. gear · risks.
@@ -223,7 +223,7 @@ You can also type these commands and press Enter.
 In your shell, try nhwiki bookmarks or nhwiki bookmarks 1."""),
 	("Notes and intrinsics", """\
 kit · Enter checks a row, → opens item choices. kit help edits.
-Ctrl+R · all trackers. F2 · dashboard. monsters · map clues.
+Ctrl+R · tracker. F2 · tracker or dashboard with --live.
 bags · last contents. Use #overview and #conduct in NetHack.
   note Stash on Dlvl 4       Add a note for this character
   notes                      List numbered notes

@@ -101,6 +101,8 @@ class DashboardTests(unittest.TestCase):
 		self.assertNotIn("bags", self.runs.snapshot())
 
 	def test_responsive_summary(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		data = self.observe("The newt bites you!")
 		for width in (23, 39, 80, 112):
 			panel = tracker.panel(self.runs, "dashboard", self.state, width=width)

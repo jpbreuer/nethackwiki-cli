@@ -166,8 +166,8 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 		run = data
 		data = observed or {}
 		lines = (["Live · " + runs.name, profile, *data["stats"], "", "Equipped", *worn,
-			"", "Inventory", *inventory] if data else ["No connected game. Start nhwiki play in another terminal.",
-			f"Use the same profile with nhwiki play --character {shlex.quote(runs.name)}."])
+			"", "Inventory", *inventory] if data else ["No connected game. Start nhwiki play --live in another terminal.",
+			f"Use the same profile with nhwiki play --live --character {shlex.quote(runs.name)}."])
 		if data:
 			summary = ["Expected · " + ", ".join(grants)] if grants else []
 			summary += [innate.upcoming(data), companion.timer(run, data)]

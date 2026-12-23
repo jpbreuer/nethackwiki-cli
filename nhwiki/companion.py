@@ -276,7 +276,7 @@ def show(kind, data, state, db, width=80):
 		lines = [f"[{i}] {v}" for i, v in enumerate(choices, 1)]
 		lines += ["Recent mentions and visible inventory. Enter opens an article."]
 	elif kind == "abilities":
-		lines = [profile or "Connect nhwiki play to see abilities.", innate.upcoming(state)]
+		lines = [profile or "Connect nhwiki play --live to see abilities.", innate.upcoming(state)]
 		lines += [f"{v} · {', '.join(s)}" for v, s in grants.items()]
 	elif kind == "prayers":
 		lines = [

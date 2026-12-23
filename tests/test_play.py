@@ -62,6 +62,7 @@ class PlayTests(unittest.TestCase):
 		self.assertEqual(data[2], ["blessed quarterstaff"])
 
 	def test_auto_connection_is_per_profile(self):
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		from nhwiki.interactive import Browser
 		from nhwiki.runs import Runs
 		with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {"HOME":home}):

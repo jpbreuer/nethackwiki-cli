@@ -262,7 +262,7 @@ class Browser:
 		runs = self.load_runs()
 		if command == "live" and term in ("on","off"):
 			if live.manual_only():
-				self.notify("Manual mode. Live tracking is disabled for this session.")
+				self.notify("Manual mode. Restart with nhwiki --live -i dashboard to connect.")
 				return
 			self.watching, self.observed = term == "on", {}
 			self.panel("live")

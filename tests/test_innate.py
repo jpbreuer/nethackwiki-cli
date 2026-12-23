@@ -47,6 +47,8 @@ class InnateTests(unittest.TestCase):
 		self.assertEqual(len(innate.grants(game("Orc", "Barbarian"))[1]["Poison resistance"]), 2)
 
 	def test_live_sources_never_change_manual_checks(self):
+		from nhwiki import live
+		self.addCleanup(live.manual.reset, live.manual.set(False))
 		with tempfile.TemporaryDirectory() as d:
 			runs = Runs(Path(d)/"runs")
 			runs.trait("Speed", True)
