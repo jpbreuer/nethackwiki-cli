@@ -7,7 +7,7 @@ customizable ascension kit and intrinsics checklist for each character. The wiki
 
 ![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](https://raw.githubusercontent.com/jpbreuer/nethackwiki-cli/main/docs/nhwiki-demo.gif)
 
-The demo uses a custom NetHack layout on the left. Installing `nhwiki` adds
+The demo shows `nhwiki play --custom-layout` on the left. Installing `nhwiki` adds
 the reader on the right and leaves your game settings alone.
 
 ```console

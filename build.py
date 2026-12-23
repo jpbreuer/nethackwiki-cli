@@ -16,6 +16,7 @@ def build():
 		package.mkdir()
 		for source in (root / "nhwiki").glob("*.py"):
 			shutil.copyfile(source, package / source.name)
+		shutil.copyfile(root / "LICENSE-NetHack", stage / "LICENSE-NetHack")
 		shutil.copyfile(package / "__main__.py", stage / "__main__.py")
 		zipapp.create_archive(stage, target, interpreter="/usr/bin/env python3", compressed=True)
 	print(target)
