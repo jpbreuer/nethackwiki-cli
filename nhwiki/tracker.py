@@ -5,7 +5,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import render, store, kit, innate, companion
+from . import live, render, store, kit, innate, companion
 from .runs import TRAITS, Runs
 
 PANELS = ("bookmarks", "notes", "intrinsics", "characters", "kit", "kits", "live", *companion.PAGES)
@@ -98,6 +98,13 @@ def counters(data):
 
 
 def panel(runs: Runs, kind, observed=None, db=None, width=80):
+	manual = live.manual_only()
+	if manual:
+		observed = None
+		if kind == "dashboard":
+			kind = "tracker"
+		if kind in ("live", "nearby", "monsters", "abilities", "gear", "meals", "bags"):
+			return Panel("Manual mode", ["Live tracking is disabled. Use tracker to record your own checks."], [], {})
 	title = f"{kind.capitalize()} · {runs.name}"
 	choices = []
 	if kind == "characters":
@@ -116,7 +123,7 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 		lines, choices = companion.show(kind,data,state,db,width)
 		return Panel(title,lines,choices,lines)
 	gear = companion.equipment(worn)
-	effects = data.get("effects",{})
+	effects = {} if manual else data.get("effects",{})
 	active = list(dict.fromkeys([*traits, *grants, *gear, *(k for k,v in effects.items() if v=="gain")]))
 	rows = kit.rows(data)
 	def mark(row):
@@ -131,6 +138,12 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 			f"[5] Ascension kit  {progress}", "[6] Saved kits", "[7] Live game",
 			*[f"[{i}] {label}" for i,label in enumerate(companion.LABELS,8)], "",
 			counters(data), "Active · " + (", ".join(active) or "No intrinsics checked")]
+		if manual:
+			title = "Manual tracker · " + runs.name
+			entries = [(key, label) for key, label in zip(companion.PAGES, companion.LABELS)
+				if key in ("prayers", "dungeon", "genocides", "conducts")]
+			choices = choices[:6] + [key for key, _ in entries]
+			lines = lines[:6] + [f"[{i}] {label}" for i, (_, label) in enumerate(entries, 7)] + lines[len(PANELS):]
 		if data["notes"]:
 			lines += ["", "Latest note", "  " + data["notes"][-1].replace("\n", "\n  ")]
 		lines += ["", "Type note TEXT to add a note. Type new NAME to keep this run.",
@@ -142,7 +155,7 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 		choices = [row["label"] for row in rows]
 		lines = [f"[{i}] [{mark(row)}] {row['label']} · " + " / ".join(row["items"]) for i,row in enumerate(rows,1)]
 		lines += ["", "Enter checks a row. → chooses an article. Type kit help for editing.",
-			"x = checked by you    + = seen in inventory"]
+			"x = checked by you" if manual else "x = checked by you    + = seen in inventory"]
 		data = rows
 	elif kind == "kits":
 		choices = data = kit.plans(runs)
@@ -184,7 +197,7 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 				lines[i] = lines[i].replace("[ ]","[+]",1) + " (" + ", ".join(origins) + ")"
 		if profile:
 			title += " · " + profile
-		lines += ["", "x = manual, + = inferred from race, role, gear or messages.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
+		lines += ["", "x = checked by you" if manual else "x = manual, + = inferred from race, role, gear or messages.", counters(data), "Try intrinsic fire on, protection N or prayer TURN.",
 			"Use clear in place of a number to remove it."]
 		data = {key: data[key] for key in ("intrinsics", *FIELDS)}
 		if grants:
@@ -216,8 +229,7 @@ def change(runs: Runs, command, term, *, db=None, current="", observed=None):
 		runs.switch(term, new=command == "new")
 		return f"Playing as {runs.name}."
 	if command == "reset":
-		from . import live
-		session = live.read(runs.name).get("session")
+		session = None if live.manual_only() else live.read(runs.name).get("session")
 		runs.reset(term or None)
 		if session:
 			with runs._edit() as fresh:

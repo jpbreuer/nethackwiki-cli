@@ -43,7 +43,7 @@ class Browser:
 		self.past = []
 		self.future = []
 		self.runs = None
-		self.watching = None
+		self.watching = False if live.manual_only() else None
 		self.observed = {}
 		self.saved = set()
 		try:
@@ -210,6 +210,8 @@ class Browser:
 		return True
 
 	def panel(self, kind):
+		if live.manual_only() and kind == "dashboard":
+			kind = "tracker"
 		self.load_runs()
 		self.poll_live()
 		data = tracker.panel(self.load_runs(), kind, self.observed, self.db, self.width)
@@ -259,6 +261,9 @@ class Browser:
 	def track(self, command, term):
 		runs = self.load_runs()
 		if command == "live" and term in ("on","off"):
+			if live.manual_only():
+				self.notify("Manual mode. Live tracking is disabled for this session.")
+				return
 			self.watching, self.observed = term == "on", {}
 			self.panel("live")
 			return

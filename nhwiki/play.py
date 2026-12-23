@@ -138,20 +138,25 @@ def iterm_layout(game):
 
 def launch(args, wiki):
 	parser = argparse.ArgumentParser(prog="nhwiki play", description="Run your installed NetHack with local live tracking.")
+	parser.add_argument("--manual", action="store_true", help="run NetHack directly with a manual tracker and no game observation")
 	layouts = parser.add_mutually_exclusive_group()
 	layouts.add_argument("--native", action="store_true", help="use NetHack's own layout")
 	layouts.add_argument("--custom-layout", action="store_true", help="use the bundled curses layout with equipment and pack")
 	panes = parser.add_mutually_exclusive_group()
 	panes.add_argument("--split", choices=("auto","tmux","iterm2","kitty","wezterm"), default="auto")
-	panes.add_argument("--no-split", dest="split", action="store_const", const="off", help="skip the dashboard pane")
+	panes.add_argument("--no-split", dest="split", action="store_const", const="off", help="skip the companion pane")
 	parser.add_argument("--character", metavar="NAME", help="nhwiki profile to use (default: current profile)")
 	parser.add_argument("game", nargs=argparse.REMAINDER, help="pass game arguments after --")
 	opts = parser.parse_args(args)
+	manual = opts.manual or live.manual_only()
+	if manual and opts.custom_layout:
+		parser.error("--manual runs NetHack directly. Omit --custom-layout.")
 	if os.name != "posix":
 		raise ValueError("Live play needs a POSIX terminal. Use nhwiki -i for manual tracking.")
 	try:
-		import pyte
-		from . import terminal
+		if not manual:
+			import pyte
+			from . import terminal
 	except ImportError:
 		raise ValueError("Install the optional launcher with pip install 'nhwiki[live]'.") from None
 	binary = shutil.which("nethack") or shutil.which("nethack", path="/usr/games")
@@ -161,11 +166,16 @@ def launch(args, wiki):
 		raise ValueError("Run nhwiki play in an interactive terminal.")
 	runs = Runs(tracker.state_path(wiki))
 	name = opts.character or runs.name
-	if live.read(name):
+	if not manual and live.read(name):
 		raise ValueError("That profile already has a live game. Use --character NAME for another.")
 	if opts.character:
 		runs.switch(opts.character)
 	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
+	if manual:
+		if is_game(game):
+			from . import split
+			split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name, manual=True)
+		return os.execv(binary, [binary, *game])
 	version = innate.rules(binary)
 	custom = opts.custom_layout and is_game(game)
 	if custom:

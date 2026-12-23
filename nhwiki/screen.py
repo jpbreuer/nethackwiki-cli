@@ -4,7 +4,7 @@ import curses
 import os
 import sqlite3
 
-from . import render, companion
+from . import render, companion, live
 from .guide import GUIDE
 from .interactive import initial_command
 from .layout import Layout, cell_width, clip
@@ -169,7 +169,8 @@ class Terminal:
 			title = "★ " + title
 		if r.help_open:
 			title = f"Help {self.topic + 1}/{len(GUIDE)}  ·  {GUIDE[self.topic][0]}"
-		header = f" nhwiki  ·  {title}"
+		prefix = "Manual  ·  " if live.manual_only() and not title.startswith("Manual ") else ""
+		header = f" nhwiki  ·  {prefix}{title}"
 		if r.runs and not r.help_open and (not r.view or r.view.kind in ("article", "results")):
 			header += f"  ·  {r.runs.name}"
 		if r.observed and not r.help_open:

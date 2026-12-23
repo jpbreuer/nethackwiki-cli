@@ -269,6 +269,25 @@ replacing an edited kit. Shell commands apply immediately.
 Each character keeps separate rows and checks. Named plans are shared
 across characters and survive a reset. They contain no progress.
 
+### Manual tracking
+
+Run `nhwiki --manual -i tracker` alongside a game you start yourself.
+On macOS or Linux, `nhwiki play --manual` can open that tracker in a
+split and start NetHack directly. It uses the game's own layout and
+needs no live extra. It never routes game output through nhwiki, creates
+a live file or reads one. F2 opens the manual tracker. The `live on`
+command is disabled for this session.
+
+Choose Intrinsics or Ascension kit and press Enter to toggle a row.
+Try `note stash on Dlvl 4`, `intrinsic fire on`, `prayer 850` or
+`protection 2`. Your existing character records are preserved. Use
+`new NAME` for a fresh record. Close any earlier live session separately.
+
+To use manual mode for every command in your shell, run
+`export NHWIKI_MANUAL=1`. Run `unset NHWIKI_MANUAL` to restore the
+usual behavior for future launches. For a single command, try
+`nhwiki --manual intrinsics`.
+
 ### Optional live game view
 
 Use the optional launcher on macOS or Linux with a separately installed

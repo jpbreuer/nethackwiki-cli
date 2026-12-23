@@ -1,10 +1,18 @@
 """Optional, local latest-state file. Never copy messages, keys or map cells."""
 from .events import Monitor
+from contextvars import ContextVar
 import hashlib
 import json
 import os
 import tempfile
 from pathlib import Path
+
+
+manual = ContextVar("manual", default=False)
+
+
+def manual_only():
+	return manual.get() or os.getenv("NHWIKI_MANUAL") == "1"
 
 
 def path(name):
@@ -13,6 +21,8 @@ def path(name):
 
 
 def read(name):
+	if manual_only():
+		return {}
 	try:
 		with path(name).open("rb") as file:
 			data=json.loads(file.read(262144))

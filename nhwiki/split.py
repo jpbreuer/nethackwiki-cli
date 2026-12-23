@@ -53,7 +53,7 @@ def open_pane(kind, cmd, marker, width):
 		invoke("wezterm", "cli", "activate-pane", "--pane-id", target)
 
 
-def start(mode, args, wiki, state, name):
+def start(mode, args, wiki, state, name, *, manual=False):
 	if mode == "off" or (mode == "auto" and os.getenv("NHWIKI_SPLIT") == "0"):
 		return
 	kind = detect(os.environ) if mode == "auto" else mode
@@ -61,22 +61,24 @@ def start(mode, args, wiki, state, name):
 	paths = [str(Path.home()), str(Path(wiki).resolve()), str(Path(state).resolve())]
 	token = base64.urlsafe_b64encode(json.dumps(paths).encode()).decode()
 	cmd = [sys.executable, "-I", str(Path(__file__).absolute().with_name("_pane.py")), token]
-	marker = hashlib.sha256((token + name).encode()).hexdigest()[:20]
+	reader = ["--manual", "-i", "tracker"] if manual else ["-i", "dashboard"]
+	marker = hashlib.sha256((token + str(manual) + name).encode()).hexdigest()[:20]
 	try:
 		if width < 112:
 			raise ValueError("narrow pane")
 		if not kind and not os.getenv("STY") and not os.getenv("TERM_PROGRAM") == "iTerm.app" and shutil.which("tmux"):
-			if input("Open the game and dashboard in tmux? [y/N] ").strip().lower() in ("y", "yes"):
+			label = "manual tracker" if manual else "dashboard"
+			if input(f"Open the game and {label} in tmux? [y/N] ").strip().lower() in ("y", "yes"):
 				kind = "tmux"
 		if kind == "tmux" and not os.getenv("TMUX"):
 			os.execvp("tmux", ["tmux", "-L", "nhwiki-" + uuid.uuid4().hex, "new-session",
-				"-s", "nhwiki", *cmd, "play", *args])
+				"-s", "nhwiki", *cmd, "play", *(["--manual"] if manual and "--manual" not in args else []), *args])
 		if kind:
-			open_pane(kind, [*cmd, "-i", "dashboard"], marker, width)
+			open_pane(kind, [*cmd, *reader], marker, width)
 			return
 	except (OSError, EOFError, ValueError, KeyError, subprocess.SubprocessError):
 		pass
-	print("For a separate dashboard, run nhwiki -i dashboard in another terminal.", file=sys.stderr)
+	print("In another terminal, run nhwiki " + " ".join(reader), file=sys.stderr)
 
 
 ITERM_SCRIPT = r"""

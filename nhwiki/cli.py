@@ -38,6 +38,7 @@ def parser():
 	p.add_argument("-n", "--limit", type=int, default=10, help="maximum results (default 10)")
 	p.add_argument("--yes", action="store_true", help="confirm clearing this character with reset")
 	p.add_argument("--json", action="store_true", help="output JSON for scripts")
+	p.add_argument("--manual", action="store_true", help="use only manual tracking, even if a game is connected")
 	p.add_argument("--plain", action="store_true", help="use the line prompt in interactive mode")
 	p.add_argument("--no-pager", action="store_true", help="print directly to the terminal")
 	p.add_argument("--db", type=Path, default=default_path(), help="database path (or set NHWIKI_DB)")
@@ -138,7 +139,7 @@ def track(args, command, term):
 		with closing(store.connect(args.db)) as db:
 			article(args, db, target, output_width(), saved=True)
 	elif not term and command in ("tracker", *tracker.PANELS):
-		state = live.read(runs.name)
+		state = {} if live.manual_only() else live.read(runs.name)
 		if not state.get("auto") or (state.get("session") and state["session"]==runs.snapshot().get("ignored_session")):
 			state = {}
 		with closing(store.connect(args.db)) if command in ("nearby","bags","monsters") else nullcontext() as db:
@@ -147,7 +148,7 @@ def track(args, command, term):
 	else:
 		needs_wiki = term and (command == "bookmark" or (command == "unbookmark" and not term.isdecimal()))
 		with closing(store.connect(args.db)) if needs_wiki else nullcontext() as db:
-			message = tracker.change(runs, command, term, db=db, observed=live.read(runs.name) if command in companion.PAGES else {})
+			message = tracker.change(runs, command, term, db=db, observed=live.read(runs.name) if command in companion.PAGES and not live.manual_only() else {})
 		display(args, runs.snapshot() if args.json else None, message)
 	return 0
 
@@ -218,7 +219,12 @@ def main(argv=None):
 		if args[:1] == ["play"]:
 			from .play import launch
 			return launch(args[1:], default_path())
-		return run(p.parse_intermixed_args(argv), p)
+		options = p.parse_intermixed_args(argv)
+		token = live.manual.set(options.manual)
+		try:
+			return run(options, p)
+		finally:
+			live.manual.reset(token)
 	except KeyboardInterrupt:
 		print("nhwiki: interrupted.", file=sys.stderr)
 		return 130

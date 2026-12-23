@@ -3,6 +3,8 @@
 CLI_HELP = """\
   nhwiki update [FILE]     Download the wiki or import XML or XML.gz
   nhwiki play              Run NetHack with optional [live] tracking
+  nhwiki play --manual     Run NetHack directly beside a manual tracker
+  nhwiki --manual -i tracker  Ignore live data and check items yourself
   nhwiki play --split tmux Open the dashboard alongside NetHack
   nhwiki play --no-split   Keep the game in one pane
   nhwiki play --custom-layout  Show messages, equipment and inventory
@@ -74,7 +76,7 @@ At nhwiki> type a command and press Enter. Leave out shell quotes.
 
 kit · check off gear by number. kit open N lists articles.
 kit help · edit rows and save templates. kits · choose one.
-live · show stats from nhwiki play. live off disconnects.
+live off disconnects. Start with --manual to disable tracking.
 dashboard · see a summary. monsters · possible matches. bags · last contents.
 Use #overview to refresh your branch and #conduct to check conduct in NetHack.
 meals · inferred changes. abilities · next level grants. gear · risks.
