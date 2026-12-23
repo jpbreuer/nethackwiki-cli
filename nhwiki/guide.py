@@ -7,7 +7,7 @@ CLI_HELP = """\
   nhwiki -i tracker        Check items yourself (default)
   nhwiki play --split tmux Open the tracker alongside NetHack
   nhwiki play --no-split   Keep the game in one pane
-  nhwiki play --live --custom-layout  Use the optional curses layout
+  nhwiki play --custom-layout  Use the layout without live tracking
   nhwiki play --native     Use NetHack's own layout
   nhwiki info              Check the local copy and its location
   nhwiki -i [TITLE]        Start browsing with optional article TITLE

@@ -7,7 +7,7 @@ customizable ascension kit and intrinsics checklist for each character. The wiki
 
 ![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](https://raw.githubusercontent.com/jpbreuer/nethackwiki-cli/main/docs/nhwiki-demo.gif)
 
-The demo shows `nhwiki play --live --custom-layout` on the left. Installing `nhwiki` adds
+The demo shows `nhwiki play --custom-layout` on the left. Installing `nhwiki` adds
 the reader on the right and leaves your game settings alone.
 
 ```console
@@ -34,8 +34,8 @@ Use Python 3.9 or later with SQLite full-text search (FTS5).
 The reader uses only the standard library. For optional [live tracking](#optional-live-game-view)
 on macOS or Linux, install with `pip install -U 'nhwiki[live]'` instead.
 **Tracking is manual by default.** Run `nhwiki play` for the game and
-[manual tracker](#manual-tracking). Only `nhwiki play --live` observes
-game output. Installing the live extra alone never enables observation.
+[manual tracker](#manual-tracking). Only `nhwiki play --live` enables
+automatic tracking. Installing the live extra alone never enables observation.
 
 If your Python is managed by your operating system, use a virtual environment,
 `pipx install nhwiki`, or Homebrew.
@@ -275,9 +275,9 @@ across characters and survive a reset. They contain no progress.
 
 Run `nhwiki -i tracker` alongside a game you start yourself.
 On macOS or Linux, `nhwiki play` can open that tracker in a
-split and start NetHack directly. It uses the game's own layout and
-needs no live extra. It never routes game output through nhwiki, creates
-a live file or reads one. F2 opens the manual tracker. The `live on`
+split. Manual mode never creates or reads live files. The optional
+custom layout processes terminal output only to draw the game. Use
+`nhwiki play --native` to run NetHack directly without a renderer. F2 opens the manual tracker. The `live on`
 command is disabled for this session.
 
 Choose Intrinsics or Ascension kit and press Enter to toggle a row.
@@ -337,7 +337,7 @@ run `nhwiki -i tracker` or `nhwiki --live -i dashboard` separately. Use `--no-sp
 
 ### Optional game layout
 
-NetHack keeps its usual layout by default. Try `nhwiki play --live --custom-layout`
+NetHack keeps its usual layout by default. Try `nhwiki play --custom-layout`
 with an English curses build for messages and equipped items above the
 dungeon, a vertical inventory and plain ASCII walls. Allow at least 104
 game columns for the sidebar. Ctrl+] toggles the map view and Page Up
@@ -346,7 +346,10 @@ game only. If NETHACKOPTIONS points to a file, use `--native` instead.
 The live extra supports text maps. For a scaled map in iTerm2 on macOS
 install `pip install -U 'nhwiki[layout]'` with Pillow and use Menlo.
 
-With `--live` in iTerm2 outside tmux and screen, nhwiki honors an existing
+Layout and tracking are independent. Add `--live` only if you want
+automatic tracking. To prefer the bundled layout, create an empty file
+at `~/.config/nhwiki/custom-layout`. In iTerm2 outside tmux and screen,
+nhwiki gives priority to an existing
 `~/.local/lib/nhwiki/iterm-layout` launcher. Use `--native` to bypass it
 or `--custom-layout` to choose the bundled version. Both work with
 `--no-split` or a selected split.

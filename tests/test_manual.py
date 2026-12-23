@@ -100,9 +100,44 @@ class ManualTests(unittest.TestCase):
 		from contextlib import redirect_stderr
 		with redirect_stderr(io.StringIO()):
 			for args in (["play","--liv"], ["--liv","tracker"], ["play","--live","--manual"],
-					["play","--custom-layout"], ["--live","--manual","tracker"]):
+					["--live","--manual","tracker"]):
 				with self.assertRaises(SystemExit) as result:
 					cli.main(args)
 				self.assertEqual(result.exception.code, 2)
 			with patch.dict(os.environ, NHWIKI_MANUAL="1"), self.assertRaises(SystemExit):
 				cli.main(["--live","tracker"])
+
+	@patch("os.isatty", return_value=True)
+	@patch("shutil.which", return_value="/bin/nethack")
+	@patch("nhwiki.live.read", side_effect=AssertionError)
+	@patch("nhwiki.live.Publisher", side_effect=AssertionError)
+	@patch("nhwiki.innate.rules", side_effect=AssertionError)
+	@patch("nhwiki.play.iterm_layout", return_value="/layout")
+	@patch("os.execve")
+	def test_local_layout_does_not_inherit_tracking(self, execute, *_):
+		with patch.dict(os.environ, NHWIKI_LIVE="Hero", NHWIKI_LIVE_AUTO="1", NHWIKI_RULES="5"):
+			play.launch(["--no-split"], self.wiki)
+		path, argv, env = execute.call_args.args
+		self.assertEqual(argv, ["/layout", "/bin/nethack"])
+		self.assertEqual(env["NHWIKI_SPLIT"], "0")
+		self.assertFalse({"NHWIKI_LIVE", "NHWIKI_LIVE_AUTO", "NHWIKI_RULES"} & env.keys())
+
+	@patch("os.isatty", return_value=True)
+	@patch("shutil.which", return_value="/bin/nethack")
+	@patch("nhwiki.live.Publisher", side_effect=AssertionError)
+	@patch("nhwiki.live.read", side_effect=AssertionError)
+	def test_bundled_layout_without_publisher(self, *_):
+		try:
+			import pyte
+		except ImportError:
+			self.skipTest("requires pyte")
+		flag = self.wiki.parent/".config/nhwiki/custom-layout"
+		with patch("nhwiki.terminal.run", return_value=0) as run, patch("os.execv") as native:
+			for args in (["--custom-layout"], []):
+				play.launch(["--no-split", *args], self.wiki)
+				self.assertIsNone(run.call_args.args[1].publisher)
+				flag.parent.mkdir(parents=True, exist_ok=True)
+				flag.touch()
+			self.assertEqual(run.call_count, 2)
+			play.launch(["--native","--no-split"], self.wiki)
+			native.assert_called_once()

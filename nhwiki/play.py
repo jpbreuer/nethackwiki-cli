@@ -137,11 +137,11 @@ def iterm_layout(game):
 
 
 def launch(args, wiki):
-	parser = argparse.ArgumentParser(prog="nhwiki play", allow_abbrev=False, description="Run NetHack with manual tracking. Use --live to observe game output.")
+	parser = argparse.ArgumentParser(prog="nhwiki play", allow_abbrev=False, description="Run NetHack with manual tracking. Use --live for automatic tracking.")
 	live.tracking_options(parser)
 	layouts = parser.add_mutually_exclusive_group()
 	layouts.add_argument("--native", action="store_true", help="use NetHack's own layout")
-	layouts.add_argument("--custom-layout", action="store_true", help="with --live, use the bundled curses layout with equipment and pack")
+	layouts.add_argument("--custom-layout", action="store_true", help="use the bundled curses layout with equipment and pack")
 	panes = parser.add_mutually_exclusive_group()
 	panes.add_argument("--split", choices=("auto","tmux","iterm2","kitty","wezterm"), default="auto")
 	panes.add_argument("--no-split", dest="split", action="store_const", const="off", help="skip the companion pane")
@@ -150,23 +150,29 @@ def launch(args, wiki):
 	opts = parser.parse_args(args)
 	token = live.select_mode(opts, parser)
 	try:
-		return _launch(opts, args, wiki, parser)
+		return _launch(opts, args, wiki)
 	finally:
 		live.manual.reset(token)
 
 
-def _launch(opts, args, wiki, parser):
+def _launch(opts, args, wiki):
 	manual = live.manual_only()
-	if manual and opts.custom_layout:
-		parser.error("--custom-layout processes game output and requires --live. Omit --custom-layout for manual play.")
 	if os.name != "posix":
 		raise ValueError("Play needs a POSIX terminal. Use nhwiki -i for manual tracking.")
-	try:
-		if not manual:
+	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
+	playing = is_game(game)
+	layout = None if opts.native or opts.custom_layout else iterm_layout(game)
+	custom = playing and not opts.native and not layout and (
+		opts.custom_layout or (Path.home() / ".config/nhwiki/custom-layout").is_file()
+	)
+	if not layout and (custom or not manual):
+		try:
 			import pyte
 			from . import terminal
-	except ImportError:
-		raise ValueError("Install the optional launcher with pip install 'nhwiki[live]'.") from None
+		except ImportError:
+			if custom:
+				raise ValueError("Run pip install 'nhwiki[layout]' or use --native.") from None
+			raise ValueError("Install the optional launcher with pip install 'nhwiki[live]'.") from None
 	binary = shutil.which("nethack") or shutil.which("nethack", path="/usr/games")
 	if not binary:
 		raise ValueError("Install NetHack and put nethack on your PATH.")
@@ -178,30 +184,32 @@ def _launch(opts, args, wiki, parser):
 		raise ValueError("That profile already has a live game. Use --character NAME for another.")
 	if opts.character:
 		runs.switch(opts.character)
-	game = opts.game[1:] if opts.game[:1] == ["--"] else opts.game
-	if manual:
-		if is_game(game):
-			from . import split
-			split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name, manual=True)
-		return os.execv(binary, [binary, *game])
-	version = innate.rules(binary)
-	custom = opts.custom_layout and is_game(game)
+	version = None if manual else innate.rules(binary)
 	if custom:
 		from . import adaptive
 		env = adaptive.environment()
-	if is_game(game):
+	elif layout:
+		env = dict(os.environ, NHWIKI_SPLIT="0")
+	if custom or layout:
+		for key in ("NHWIKI_LIVE", "NHWIKI_LIVE_AUTO", "NHWIKI_RULES"):
+			env.pop(key, None)
+	if playing:
 		from . import split
-		split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name, manual=False)
+		split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name, manual=manual)
+	if layout:
+		if not manual:
+			env.update(NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
+		return os.execve(layout, [layout, binary, *game], env)
 	if custom:
-		publisher = live.Publisher(runs.name, auto=True)
-		publisher.rules = version
+		publisher = None
+		if not manual:
+			publisher = live.Publisher(runs.name, auto=True)
+			publisher.rules = version
 		grid = adaptive.ROWS, adaptive.COLS
 		pane = adaptive.Pane(pyte.Screen(*reversed(grid)), publisher)
 		return terminal.run([binary, *game], pane, env=env, grid=grid)
-	layout = None if opts.native else iterm_layout(game)
-	if layout:
-		env = dict(os.environ, NHWIKI_SPLIT="0", NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
-		os.execve(layout, [layout, binary, *game], env)
+	if manual:
+		return os.execv(binary, [binary, *game])
 	observer = Observer(pyte, runs.name)
 	observer.publisher.rules = version
 	code = terminal.run([binary, *game], observer)
