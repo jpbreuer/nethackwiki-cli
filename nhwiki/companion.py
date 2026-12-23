@@ -1,9 +1,9 @@
 """Per-character companion panels. Keep observations separate from manual checks."""
 import re
-from . import events, innate, kit
+from . import events, innate, kit, dashboard
 from .runs import TRAITS
 
-PAGES = ("meals", "abilities", "gear", "prayers", "dungeon", "genocides", "conducts", "nearby")
+PAGES = ("meals", "abilities", "gear", "prayers", "dungeon", "genocides", "conducts", "nearby", "dashboard", "monsters", "bags")
 LABELS = (
 	"Meals and effects",
 	"Next abilities",
@@ -13,6 +13,9 @@ LABELS = (
 	"Genocides",
 	"Conducts",
 	"Nearby articles",
+	"Live dashboard",
+	"Monster candidates",
+	"Container memory",
 )
 SOURCES = {
 	"Magic resistance": [
@@ -65,7 +68,7 @@ def level(state, data):
 	m = re.search(r"\b(Dlvl|Mines|Sokoban|Home|Tutorial)[: ]+(-?\d+)\b", stats)
 	if not m:
 		return ""
-	return (data.get("branch") or "Dlvl" if m[1] == "Dlvl" else m[1]) + " " + m[2]
+	return (data.get("branch") or data.get("detected_branch") or "Dlvl" if m[1] == "Dlvl" else m[1]) + " " + m[2]
 
 
 def species(name):
@@ -78,6 +81,15 @@ def species(name):
 
 
 def record(data, tick, kind, value):
+	if kind=="branch":
+		data["detected_branch"] = value
+	if kind=="suspect":
+		diet = ["Foodless","Vegan","Vegetarian"]
+		names = diet[:diet.index(value)+1] if value in diet else [value]
+		for name in names:
+			conducts = data.setdefault("conducts",{})
+			if conducts.get(name,[""])[0]!="broken":
+				conducts[name]=["check",tick]
 	if kind in ("taste", "meal", "gain", "loss"):
 		history = data.setdefault("meals", [])
 		history.append([tick, kind, value])
@@ -106,7 +118,9 @@ def record(data, tick, kind, value):
 
 def ingest(runs, state):
 	batch = state.get("events", [])
-	if not batch or not state.get("session"):
+	bags = state.get("bags",{})
+	end = max([batch[-1][0] if batch else 0, *[bag[0] for bag in bags.values()]])
+	if not end or not state.get("session"):
 		return
 
 	def cursor(data):
@@ -114,14 +128,17 @@ def ingest(runs, state):
 		return seq if session == state["session"] else 0
 
 	snapshot = runs.snapshot()
-	if state["session"] == snapshot.get("ignored_session") or cursor(snapshot) >= batch[-1][0]:
+	if state["session"] == snapshot.get("ignored_session") or cursor(snapshot) >= end:
 		return
 	with runs._edit() as data:
 		last = cursor(data)
 		for seq, tick, kind, value in batch:
 			if seq > last:
 				record(data, tick, kind, value)
-		data["cursor"] = [state["session"], batch[-1][0]]
+		for name,(seq,tick,items) in bags.items():
+			if seq>last:
+				data.setdefault("bags",{})[name]=[tick,items]
+		data["cursor"] = [state["session"], end]
 
 
 def change(runs, command, term, state):
@@ -130,7 +147,10 @@ def change(runs, command, term, state):
 	if not term.isprintable() or len(term) > 500:
 		raise ValueError("Use one line of up to 500 characters.")
 	with runs._edit() as data:
-		if command == "dungeon":
+		if command=="bags" and action=="forget" and arg:
+			if data.setdefault("bags",{}).pop(arg.casefold(),None) is None:
+				raise ValueError("Use bags forget followed by the displayed container name.")
+		elif command == "dungeon":
 			book = data.setdefault("dungeon", [])
 			if action == "branch" and arg:
 				data["branch"] = "" if arg == "clear" else arg
@@ -242,9 +262,15 @@ def timer(data, state):
 	)
 
 
-def show(kind, data, state, db):
+def show(kind, data, state, db, width=80):
 	profile, grants = innate.grants(state)
 	choices, lines = [], []
+	if kind=="dashboard":
+		return dashboard.summary(data,state,width)
+	if kind=="monsters":
+		return dashboard.monsters(state,db)
+	if kind=="bags":
+		return dashboard.bags(data,db)
 	if kind == "nearby":
 		choices = nearby(state, db)
 		lines = [f"[{i}] {v}" for i, v in enumerate(choices, 1)]
@@ -268,6 +294,7 @@ def show(kind, data, state, db):
 		here = level(state, data)
 		lines = [
 			"Here · " + (here or "unknown"),
+			"Manual branch override" if data.get("branch") else "Last recognized branch. Use #overview to refresh.",
 			"dungeon add altar · use current level",
 			"dungeon branch Mines · label Dlvl until dungeon branch clear",
 			"dungeon add Sokoban 2 | stash · dungeon delete N",
@@ -287,7 +314,7 @@ def show(kind, data, state, db):
 		]
 	elif kind == "conducts":
 		lines = [
-			"Use #conduct in NetHack to refresh visible evidence.",
+			"Check = possible violation. Use #conduct in NetHack to review.",
 			"conducts kept Vegan · conducts broken Vegan · conducts clear Vegan",
 		]
 		for name in events.CONDUCT.values():

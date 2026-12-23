@@ -101,7 +101,7 @@ class Observer:
 			if not self.publisher.identity:
 				self.publisher.identity = innate.identify(lines)
 			result = snapshot(lines)
-			self.publisher.monitor.scan(lines, result[0] if result else [])
+			self.publisher.monitor.scan(lines, result[0] if result else [], self.screen)
 			if result:
 				stats, items, gear, notice = result
 				self.ready = True

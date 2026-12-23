@@ -20,7 +20,7 @@ Type an article title or a command at the prompt below.
   titles wand of         Search titles and aliases
   character Ada          Start or resume a character
   kit                    Check your ascension kit
-  live                   See stats from nhwiki play
+  dashboard              Live summary and shortcuts (Ctrl+T)
 
 Ctrl+B saves this page. Ctrl+L lists bookmarks. Ctrl+R opens the tracker.
 
@@ -129,11 +129,20 @@ class Terminal:
 			return
 		top = r.view.top
 		for i, line in enumerate(r.layout.lines[top:top + r.height]):
-			self.write(i + 1, 0, line, curses.A_BOLD if line.startswith("##") else 0)
+			if r.view.kind=="dashboard" and top+i<2:
+				self.write(i+1, 0, line, curses.A_BOLD)
+			else:
+				self.write(i + 1, 0, line, curses.A_BOLD if line.startswith("##") else 0)
 		for link in r.layout.links:
 			if link.parts[0][0] >= top + r.height:
 				break
-			self.highlight(link.parts, self.link_style)
+			if r.view.kind=="dashboard":
+				row,start,end=link.parts[0]
+				line = r.layout.lines[row]
+				label = " ".join(line.split()[:2])
+				self.highlight([(row,start,min(end,start+len(label)))],self.link_style)
+			else:
+				self.highlight(link.parts, self.link_style)
 		if r.finding:
 			start = r.layout.ranges[top][0]
 			end = r.layout.ranges[min(top + r.height, len(r.layout.lines)) - 1][1]
@@ -191,6 +200,8 @@ class Terminal:
 			if r.resetting:
 				status = "Type yes to confirm or no to cancel."
 				hint = "Enter confirm answer   Esc cancel"
+			elif r.view.kind == "dashboard":
+				hint = "↑↓ select   Enter details   ← back   F2 dashboard"
 			elif r.view.kind == "kit":
 				hint = "↑↓ select  Enter toggle  → articles  ← back  kit help"
 			elif r.view.kind == "intrinsics":
@@ -243,7 +254,7 @@ class Terminal:
 			self.cursor = 0
 			return r.execute("no")
 		if not self.command and not r.resetting:
-			shortcut = {"\x02": "bookmark", "\x0c": "bookmarks", "\x12": "tracker"}.get(key)
+			shortcut = {"\x02": "bookmark", "\x0c": "bookmarks", "\x12": "tracker", "\x14": "dashboard", curses.KEY_F2: "dashboard"}.get(key)
 			if shortcut:
 				return r.execute(shortcut)
 		if not self.command and r.finding:

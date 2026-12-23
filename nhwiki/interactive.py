@@ -73,10 +73,10 @@ class Browser:
 	def move(self, backward):
 		if backward and self.menu:
 			self.menu = self.menu.parent
-			if self.menu and self.menu.kind in ("tracker", "kit"):
+			if self.menu and self.menu.kind in ("tracker", "kit", "dashboard"):
 				self.panel(self.menu.kind)
 			return
-		if backward and self.current and self.current.parent and self.current.parent.kind in ("kit-items","nearby"):
+		if backward and self.current and self.current.parent and self.current.parent.kind in ("kit-items","nearby","monsters","bags"):
 			self.menu = self.current.parent
 			self.current = self.current.return_to
 			if self.current:
@@ -165,7 +165,7 @@ class Browser:
 		if not number.isdecimal() or len(number) > 8 or not 1 <= int(number) <= len(view.choices):
 			raise ValueError(f"Choose a number from 1 to {len(view.choices)}.")
 		target = view.choices[int(number) - 1]
-		if view.kind == "tracker":
+		if view.kind in ("tracker","dashboard"):
 			self.panel(target)
 			self.menu.parent = view
 			return
@@ -178,7 +178,7 @@ class Browser:
 		if view.kind == "kits":
 			self.track("kit", "use " + target)
 			return
-		if view.kind in ("kit-items","nearby"):
+		if view.kind in ("kit-items","nearby","monsters","bags"):
 			previous = self.current
 			self.open(target, follow=True)
 			self.current.parent = view
@@ -212,7 +212,7 @@ class Browser:
 	def panel(self, kind):
 		self.load_runs()
 		self.poll_live()
-		data = tracker.panel(self.load_runs(), kind, self.observed, self.db)
+		data = tracker.panel(self.load_runs(), kind, self.observed, self.db, self.width)
 		if kind == "live" and self.watching and not self.observed:
 			data.lines[0] = "Waiting for this character’s companion file…"
 		if kind == "bookmarks":

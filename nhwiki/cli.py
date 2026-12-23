@@ -141,7 +141,7 @@ def track(args, command, term):
 		state = live.read(runs.name)
 		if not state.get("auto") or (state.get("session") and state["session"]==runs.snapshot().get("ignored_session")):
 			state = {}
-		with closing(store.connect(args.db)) if command=="nearby" else nullcontext() as db:
+		with closing(store.connect(args.db)) if command in ("nearby","bags","monsters") else nullcontext() as db:
 			panel = tracker.panel(runs, command, state, db)
 		display(args, panel.data, "\n".join([panel.title, *panel.lines]))
 	else:

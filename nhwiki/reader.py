@@ -50,6 +50,8 @@ class Reader(Browser):
 		if (width, height) != (self.width, self.height):
 			self.width, self.height = width, height
 			self.displayed = None
+			if self.menu and self.menu.kind=="dashboard":
+				self.panel("dashboard")
 			self.show()
 
 	def show(self):

@@ -1,6 +1,7 @@
 """Recognize a bounded set of visible facts. Do not retain terminal lines."""
 import re
 from uuid import uuid4
+from . import field
 
 GAIN = {
 	"You feel a momentary chill.": "Fire resistance",
@@ -38,7 +39,7 @@ CONDUCT = {
 	"never changed form": "Polyselfless",
 	"used no wishes": "Wishless",
 }
-PATTERNS = [
+PATTERNS = field.ACTIONS + [
 	("meal", r"You finish eating (?:the |an? |your )?([\w '-]{1,48}) corpse[.!]"),
 	("broken", r"You begin praying to [^.!?]{1,45}[.!]", "Atheist"),
 	("prayed", r"You finish your prayer[.!]"),
@@ -75,8 +76,12 @@ class Monitor:
 		self.events = []
 		self.previous = {}
 		self.tick = None
+		self.sightings = []
+		self.bags = {}
+		self.open_bag = None
+		self.wish = False
 
-	def scan(self, lines, stats):
+	def scan(self, lines, stats, screen=None, area=None):
 		now = turn(stats)
 		if now is not None:
 			self.tick = now
@@ -94,6 +99,40 @@ class Monitor:
 		if any("Voluntary challenges:" in row for row in lines):
 			text = " ".join(" ".join(lines).split())
 		found = []
+		branch = field.overview(lines)
+		if branch:
+			found.append((len(text), "branch", branch))
+		view = field.container(lines)
+		overlay = any(
+			marker in text
+			for marker in ("Do what with it?", "Voluntary challenges:", "Contents of ")
+		)
+		if screen is not None and stats and not branch and not overlay and not view:
+			self.sightings = field.sightings(screen, area or field.map_area(lines))
+		prompt = "For what do you wish?"
+		if prompt in text:
+			self.wish = True
+		response = text.rpartition(prompt)[2]
+		if self.wish and re.search(
+			r"\b[a-zA-Z] - (?:an? |the |\d+ |blessed |uncursed |cursed )", response
+		):
+			found.append((len(text), "suspect", "Wishless"))
+			self.wish = False
+		elif self.wish and "For what do you wish?" not in text:
+			self.wish = False
+		if not view:
+			for row in lines:
+				empty = field.EMPTY.search(row)
+				if empty:
+					view = (empty[1].casefold(), [])
+		if view and view != self.open_bag:
+			name, items = view
+			self.seq += 1
+			self.bags.pop(name, None)
+			self.bags[name] = [self.seq, self.tick, items]
+			while len(self.bags) > 5:
+				del self.bags[next(iter(self.bags))]
+		self.open_bag = view
 		for kind, pattern, *constant in PATTERNS:
 			for m in re.finditer(pattern, text):
 				value = constant[0] if constant else (m[1].strip() if m.lastindex else "Prayer")
@@ -115,4 +154,9 @@ class Monitor:
 		self.previous = counts
 
 	def payload(self):
-		return dict(session=self.session, events=self.events.copy())
+		return dict(
+			session=self.session,
+			events=self.events.copy(),
+			sightings=self.sightings,
+			bags=self.bags.copy(),
+		)

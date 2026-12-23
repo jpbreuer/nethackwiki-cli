@@ -15,7 +15,7 @@ def path(name):
 def read(name):
 	try:
 		with path(name).open("rb") as file:
-			data=json.loads(file.read(65536))
+			data=json.loads(file.read(262144))
 		if not isinstance(data,dict) or type(data.get("pid")) is not int or data["pid"]<=0:
 			return {}
 		os.kill(data["pid"],0)
@@ -33,6 +33,21 @@ def read(name):
 					return {}
 				if not all(isinstance(s,str) and s.isprintable() and len(s)<=80 for s in (kind,value)):
 					return {}
+		if not isinstance(data.get("bags",{}),dict) or not isinstance(data.get("sightings",[]),list):
+			return {}
+		for key,bag in data.get("bags",{}).items():
+			if not key.isprintable() or not isinstance(bag,list) or len(bag)!=3:
+				return {}
+			seq,tick,items=bag
+			if type(seq)!=int or (tick is not None and type(tick)!=int) or not isinstance(items,list):
+				return {}
+			if not all(isinstance(item,str) and item.isprintable() for item in items):
+				return {}
+		for group in data.get("sightings",[]):
+			if not isinstance(group,list) or len(group)!=3 or type(group[2])!=int:
+				return {}
+			if not all(isinstance(s,str) and s.isprintable() for s in group[:2]):
+				return {}
 		notice = data.get("notice", "")
 		if not isinstance(notice, str) or (notice and not notice.isprintable()):
 			return {}

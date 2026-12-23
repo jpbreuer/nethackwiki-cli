@@ -305,7 +305,8 @@ It forwards your terminal input, game output and resize events without
 editing your config or sending game commands. It parses a copy of the
 game’s terminal output in memory. A private file under
 `~/.local/share/nhwiki/live/` holds the latest status, visible items,
-equipment, connection details and up to 80 recognized events. The reader saves
+equipment, connection details, grouped map symbols and colors, up to five
+recent container views and up to 80 recognized events. The reader saves
 deduplicated tracker entries in this character’s local database. No raw
 messages are logged. Recent encounter names expire with the live session. Disconnecting the reader leaves this
 file active until the game exits. An abnormal exit can leave a stale file.
@@ -321,6 +322,31 @@ level, only starting grants are inferred. These are standard NetHack 5.0
 and 3.6 rules, including Knight jumping. They cannot confirm temporary
 suppression, polymorph effects or properties gained from food. If the
 version is unknown, only shared grants appear.
+
+### Live dashboard
+
+Start `nhwiki play` and run `nhwiki -i dashboard` in another pane. In the
+full-screen reader press F2 or Ctrl+T. The dashboard refreshes while idle.
+Choose a row with ↑/↓ and Enter, then press ← to return. MR and Refl are
+magic resistance and reflection. A question mark means no known source.
+In plain mode type `dashboard` again to refresh.
+
+- **Branch** — Use `#overview` or Ctrl+X in NetHack to refresh the branch. Some
+  transitions are silent. A ~ marks the last inferred branch, which can
+  be stale. `dungeon branch Mines` overrides it until `dungeon branch clear`.
+- **Conduct** — Check marks a possible violation inferred from an action,
+  including meals, hits, kills, reading and apparent wish results. A hit
+  alone does not establish a weapon was wielded. Review `#conduct` in game.
+- **Monsters** — `monsters` matches visible glyphs and terminal colors
+  to possible species using the standard NetHack 5.0.0 monster and symbol
+  tables. Enter opens a matching article. Colors, pets, polymorph, custom
+  symbols, hallucination and objects can mislead. No coordinates are stored.
+- **Containers** — Apply a bag, choose Look inside (:) and pause briefly.
+  `bags` remembers the visible contents per character, including a turn
+  number if available. Same-named containers share an entry. Each view
+  replaces that entry, so a multi-page menu may be incomplete. Use
+  `bags forget sack` to clear one. Remembered items do not count as worn
+  or automatically check off kit rows.
 
 ### Live companion panels
 
@@ -338,7 +364,7 @@ Turn on `OPTIONS=time` in NetHack to see turn numbers.
 | `dungeon` | Set `dungeon branch Mines` if the status only says Dlvl. Use `dungeon add altar` or `dungeon add Mines 4 &#124; stash`. Use `dungeon branch clear` when you leave. |
 | `genocides` | Track visible wipeouts against `genocides plan master lich`. Correct with `genocides add NAME` or `genocides remove NAME`. |
 | `conducts` | Open #conduct in NetHack. Listed conducts are observations at a turn. Missing entries do not prove a violation. Correct with `conducts broken Vegan`, `conducts kept Vegan` or `conducts clear Vegan`. |
-| `nearby` | Choose a recent monster, ground item or inventory item with ↑/↓ and Enter. Press ← to return. Only matching local titles and aliases appear. No monster is inferred from a map glyph. |
+| `nearby` | Choose a recent monster, ground item or inventory item with ↑/↓ and Enter. Press ← to return. Only matching local titles and aliases appear. Use `monsters` for possible glyph matches. |
 
 For best results use the English curses interface with horizontal stats
 and a permanent right inventory (`OPTIONS=perm_invent`). Widen the pane

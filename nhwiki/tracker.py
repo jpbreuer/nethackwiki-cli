@@ -97,7 +97,7 @@ def counters(data):
 		for key, label in FIELDS.items())
 
 
-def panel(runs: Runs, kind, observed=None, db=None):
+def panel(runs: Runs, kind, observed=None, db=None, width=80):
 	title = f"{kind.capitalize()} · {runs.name}"
 	choices = []
 	if kind == "characters":
@@ -113,7 +113,7 @@ def panel(runs: Runs, kind, observed=None, db=None):
 	profile, grants = innate.grants(observed)
 	state = observed or {}
 	if kind in companion.PAGES:
-		lines, choices = companion.show(kind,data,state,db)
+		lines, choices = companion.show(kind,data,state,db,width)
 		return Panel(title,lines,choices,lines)
 	gear = companion.equipment(worn)
 	effects = data.get("effects",{})
