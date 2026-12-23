@@ -1,8 +1,8 @@
 class Nhwiki < Formula
 	desc "Read NetHackWiki offline and track characters in the terminal"
 	homepage "https://github.com/jpbreuer/nethackwiki-cli"
-	url "https://files.pythonhosted.org/packages/c4/dc/983546a1b7d11aae1799c5a42cb2ff02abd77b0f41aab8e9389a2df09f22/nhwiki-0.11.0.tar.gz"
-	sha256 "fc262fd03837f733eb6ad533b716f89210f46a07f7c5c328e818e00a086f2c5b"
+	url "https://files.pythonhosted.org/packages/3d/f5/0e929e63420d39bdf4df0ac408dbda40b0dbd08036200c02ac12449658db/nhwiki-0.12.0.tar.gz"
+	sha256 "8726eeb0185cc9512889948d02e0dc92042c93ae5f655b31dab6d0fa2c3c2294"
 
 	depends_on "python@3.13"
 
