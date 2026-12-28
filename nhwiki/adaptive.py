@@ -70,18 +70,34 @@ def string(row):
 	return "".join(c.data for c in row)
 
 
-def game_grid(lines):
-	# A menu or dialogue can cover any window. Keep the original screen
-	# intact in that case instead of splitting or cropping the overlay.
-	for i in (0,MSG+1,MSG+2,ROWS-5,ROWS-4,ROWS-1):
-		if string(lines[i][1:81]) != "─"*80:
-			return False
-	for i in range(1,ROWS-1):
-		if any(c.data in "┌┐└┘" for c in lines[i][83:-1]):
-			return False
-		if i<=MSG and any(c.data in "┌┐└┘" for c in lines[i][1:81]):
-			return False
-	return all(lines[i][81].data=="│" for i in range(MAP,MAP+21))
+def menu_bounds(rows):
+	"""Find an actual curses overlay, ignoring the four permanent windows."""
+	for y, row in enumerate(rows):
+		for top in re.finditer("┌─+┐", row):
+			x, end = top.span()
+			if (x, end) == (0, 82) and y in (0, MSG + 2, ROWS - 4):
+				continue
+			if (x, end) == (82, COLS) and y == 0:
+				continue
+			bottom = "└" + "─" * (end - x - 2) + "┘"
+			for j in range(y + 2, len(rows)):
+				if rows[j][x:end] == bottom:
+					return x, y, end, j + 1
+	return None
+
+
+def game_grid(rows):
+	"""Recognize the fixed curses geometry even during partial border redraws."""
+	# The caller checks for a complete menu first. A stray corner, a missing
+	# border segment or ASCII line drawing alone must not hide the dungeon.
+	def divider(y):
+		return sum(c in "─-" for c in rows[y][1:81]) >= 76
+
+	edges = (0, MSG + 1, MSG + 2, ROWS - 5, ROWS - 4, ROWS - 1)
+	separators = sum(divider(y) for y in edges)
+	rail = sum(row[81] in "│|" for row in rows[MAP:MAP + 21])
+	status = "St:" in rows[-3][:81] and "HP:" in rows[-2][:81]
+	return (separators >= 5 and rail >= 18) or (status and (separators >= 3 or rail >= 18))
 
 
 def messages(lines, cursor, slots):
@@ -385,29 +401,13 @@ def inside(cursor,x,y,w,h):
 	if cursor and x<=cursor[0]<x+w and y<=cursor[1]<y+h:
 		return cursor[0]-x,cursor[1]-y
 
-def dialog(frame,lines,cursor,offset):
+def dialog(frame,lines,cursor,offset,strings,bounds):
 	# Centre the whole menu. Page keys expose overflow in shorter panes.
-	x0=y0=0
-	x1,y1=COLS,ROWS
-	strings=[string(r) for r in lines]
-	for y,s in enumerate(strings):
-		for x,c in enumerate(s):
-			if c!="┌":
-				continue
-			b=s.find("┐",x)
-			if b<0 or s[x+1:b].strip("─"):
-				continue
-			if (x,b)==(0,81) and y in (0,MSG+2,ROWS-4) or (x,b)==(82,COLS-1):
-				continue
-			for j,t in enumerate(strings[y+2:],y+2):
-				if t[x]=="└" and t[b]=="┘" and not t[x+1:b].strip("─"):
-					x0,y0,x1,y1=x,y,b+1,j+1
-					break
-			if y1-y0<ROWS:
-				break
-		if y1-y0<ROWS:
-			break
-	if y0==0 and y1==ROWS:
+	if bounds:
+		x0,y0,x1,y1=bounds
+	else:
+		x0=y0=0
+		y1=ROWS
 		while y1>1 and not strings[y1-1].strip():
 			y1-=1
 		x1=max(1,max(len(s.rstrip()) for s in strings[:y1]))
@@ -482,7 +482,13 @@ class Pane:
 			from .innate import identify
 			self.publisher.identity=identify(string(row) for row in lines)
 		frame=Frame(w,h,maptext.cell_size() if maptext else None)
-		self.in_game=game_grid(lines)
+		strings = [string(row) for row in lines]
+		bounds = menu_bounds(strings)
+		playing = bounds is None and game_grid(strings)
+		if playing != self.in_game:
+			self.offset = 0
+			reset = True
+		self.in_game = playing
 		if w<40 or h<18:
 			frame.set(0,ansi(INK)+"Enlarge the NetHack pane"[:w])
 		elif self.in_game:
@@ -496,7 +502,7 @@ class Pane:
 				except (ValueError,OSError):
 					self.publisher=None
 		else:
-			dialog(frame,lines,c,self.offset)
+			dialog(frame,lines,c,self.offset,strings,bounds)
 			if self.publisher and self.publisher.last:
 				try:
 					prev=self.publisher.last
