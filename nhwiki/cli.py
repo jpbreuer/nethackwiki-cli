@@ -182,6 +182,13 @@ def run(args, p):
 		p.error("Enter a section heading.")
 	if args.yes and article_options:
 		p.error("Omit article options when confirming a reset.")
+	if word in ("price", "prices") and not article_options:
+		from .prices import lookup, handles
+		if handles(term):
+			if args.json:
+				p.error("Price lookup uses text output. Omit --json.")
+			print(lookup(term))
+			return 0
 	if tracker.handles(word, term) and (not article_options or (word == "bookmarks" and term)):
 		return track(args, word, term)
 	if word not in ("info", "update", "titles", "search", "show"):

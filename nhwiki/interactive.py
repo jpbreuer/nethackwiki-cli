@@ -11,6 +11,7 @@ from typing import Optional
 from . import render, store, tracker, kit, live, companion
 from .find import Find
 from .guide import plain_help
+from . import prices
 from .runs import Runs
 
 
@@ -444,6 +445,10 @@ class Browser:
 			return True
 		if self.resetting:
 			self.confirm_reset(line.strip().casefold())
+		elif command in ("price", "prices") and prices.handles(term):
+			lines = prices.lookup(term, self.width).splitlines()
+			parent = self.menu.parent if self.menu and self.menu.kind == "price" else self.menu
+			self.menu = View("Price lookup · NetHack 5.0.0", lines, [], "price", parent=parent)
 		elif tracker.handles(command, term):
 			self.track(command, term)
 		elif line in ("n", "N") and self.finding:
@@ -487,8 +492,8 @@ class Browser:
 
 
 def initial_command(initial):
-	commands = ("search ", "titles ", "open ", "show ", "bookmarks ")
-	if initial not in ("help", "tracker", *tracker.PANELS) and not initial.startswith(commands):
+	commands = ("price ", "prices ", "search ", "titles ", "open ", "show ", "bookmarks ")
+	if initial not in ("price", "prices", "help", "tracker", *tracker.PANELS) and not initial.startswith(commands):
 		return "show " + initial
 	return initial
 

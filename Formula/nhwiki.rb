@@ -39,6 +39,7 @@ class Nhwiki < Formula
 		assert_equal "nhwiki #{version}", shell_output("#{bin}/nhwiki --version").strip
 		ENV["NHWIKI_DB"] = (testpath/"offline.sqlite3").to_s
 		ENV["NHWIKI_STATE"] = (testpath/"runs.sqlite3").to_s
+		assert_match "Base 150", shell_output("#{bin}/nhwiki price wand 200 12")
 		(testpath/"sample.xml").write <<~XML
 			<mediawiki>
 				<siteinfo><sitename>NetHackWiki</sitename></siteinfo>

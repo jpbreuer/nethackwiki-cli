@@ -5,6 +5,15 @@ when you're offline. Download the wiki once, then look up a monster, check a
 price, or open a Sokoban map while you play. Keep bookmarks, notes and a
 customizable ascension kit and intrinsics checklist for each character. The wiki contains spoilers.
 
+### Identify an item by price
+
+Run `nhwiki price wand 200 12` for one wand offered at 200 gold with
+Charisma 12. Inside the reader type `price wand 200 12`. Both a base of
+150 with a surcharge and a base of 200 fit. Type `price wand` for the
+table, `price potion 10 sell` for a sale or `price quiz` to practice.
+Run `nhwiki price` for the full options. Use `nhwiki show "Price identification"`
+for the wiki article. These calculations use NetHack 5.0.0 rules offline.
+
 ![NetHack and nhwiki side by side in iTerm2. Search a bag of holding article, follow a link, save a bookmark and add a character note.](https://raw.githubusercontent.com/jpbreuer/nethackwiki-cli/main/docs/nhwiki-demo.gif)
 
 The demo shows `nhwiki play --custom-layout` on the left. Installing `nhwiki` adds

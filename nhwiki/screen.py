@@ -15,6 +15,7 @@ INTRO = """Read NetHackWiki offline
 
 Type an article title or a command at the prompt below.
 
+  price wand 200 12      Check a quote (price for help)
   bag of holding         Open an article
   search lizard stoning  Search the wiki
   titles wand of         Search titles and aliases
@@ -201,6 +202,11 @@ class Terminal:
 			if r.resetting:
 				status = "Type yes to confirm or no to cancel."
 				hint = "Enter confirm answer   Esc cancel"
+			elif r.view.kind == "price":
+				status = "price options · price quiz"
+				hint = "← back  Space more  q"
+			elif r.view.kind == "tracker":
+				hint = "price  ↑↓ Enter  ← back"
 			elif r.view.kind == "dashboard":
 				hint = "↑↓ select   Enter details   ← back   F2 dashboard"
 			elif r.view.kind == "kit":
@@ -216,7 +222,7 @@ class Terminal:
 			elif r.view.kind == "article":
 				hint = "↑↓ Enter  ← back  / find  Ctrl+B save  Ctrl+L list  Ctrl+R tracker"
 			else:
-				hint = "/ search   ↑↓ select   Enter/→ open   ← back   Space more   q quit"
+				hint = "/ search   ↑↓ select   Enter/→ open   ← back  Space more  q"
 		else:
 			status, hint = "NetHackWiki contributors", "Type a title or /search, then press Enter"
 		help_key = "F1" if self.command else "?"

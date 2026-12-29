@@ -1,6 +1,8 @@
 """Offline help for the full screen, line prompt and shell."""
 
 CLI_HELP = """\
+  nhwiki price wand 200 12 Find matches for 200 gold at Charisma 12
+  nhwiki price             See price tables, examples and practice options
   nhwiki update [FILE]     Download the wiki or import XML or XML.gz
   nhwiki play              Run NetHack beside a manual tracker
   nhwiki play --live       Opt into game observation and the dashboard
@@ -58,6 +60,7 @@ def plain_help():
 	return """\
 At nhwiki> type a command and press Enter. Leave out shell quotes.
 
+  price wand 200 12    Check a quote. Type price for more options.
   open BoH             Read Bag of holding. A title alone works too.
   /explosion           Find text in the current article or section
   find TEXT            Also find text here, ignoring case
@@ -129,7 +132,7 @@ Type clear and press Enter to end a find. While a find is active,
 use open newt for titles starting with n. To search the whole wiki,
 type search explosion instead."""),
 	("Move and follow links", """\
-With the prompt empty, use these keys to read and explore.
+Type price for shop tools. With an empty prompt, use these keys.
 
   ↑ / ↓                 Select the previous / next link
   Shift-Tab / Tab       Move between links in the same order
