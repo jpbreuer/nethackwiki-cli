@@ -59,3 +59,19 @@ class LayoutTests(unittest.TestCase):
 			self.assertIn("HP:29",result)
 			self.assertIn("Equipped",result)
 			self.assertNotIn("of 75",result)
+
+	def test_tombstone_over_full_width_messages(self):
+		for y in range(24,50):
+			self.put(y,67,"|"+" "*68+"|")
+		for y in (24,49):
+			self.put(y,67,"+"+"-"*14+"+"+"-"*53+"+")
+		for y,word in enumerate(("REST","IN","PEACE"),28):
+			self.put(y,95,word)
+		self.put(47,68,"You were level 2 with a maximum of 27 hit points when you died.")
+		bounds = ui.menu_bounds(self.rows)
+		self.assertEqual(bounds,(67,24,137,50))
+		frame = ui.Frame(143,61,None)
+		cells = [[ui.BLANK._replace(data=c) for c in row] for row in self.rows]
+		ui.dialog(frame,cells,None,0,self.rows,bounds)
+		self.assertEqual(frame.overflow,0)
+		self.assertIn("when you died.", "".join(frame.rows))

@@ -10,6 +10,8 @@ import subprocess
 import sys
 import uuid
 
+from . import __version__
+
 
 def detect(env):
 	if env.get("TMUX"):
@@ -67,7 +69,7 @@ def start(mode, args, wiki, state, name, *, manual=True):
 		bootstrap = "import sys,runpy; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('nhwiki._pane',run_name='__main__')"
 		cmd = [sys.executable, "-I", "-c", bootstrap, str(helper.parent.parent), token]
 	reader = ["--manual", "-i", "tracker"] if manual else ["--live", "-i", "dashboard"]
-	marker = hashlib.sha256((token + str(manual) + name).encode()).hexdigest()[:20]
+	marker = hashlib.sha256((token + str(manual) + name + __version__).encode()).hexdigest()[:20]
 	try:
 		if width < 112:
 			raise ValueError("narrow pane")

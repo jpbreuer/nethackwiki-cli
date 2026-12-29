@@ -142,6 +142,38 @@ class Runs:
 				ON CONFLICT(id) DO UPDATE SET data=excluded.data""",
 				(self._id, self.name, self.name.casefold(), json.dumps(data)))
 
+	def live_boundary(self, session, ended):
+		"""Archive a completed character once, even with multiple readers."""
+		with self._database(write=True) as db:
+			data = self._load(db)
+			if session == data.get("ignored_session"):
+				return
+			previous = data.get("live_session") or data.get("cursor", [None])[0]
+			if not ended and previous == session:
+				return
+			if ended or previous:
+				index = 1
+				while True:
+					suffix = f" (run {index})"
+					label = self.name[:80-len(suffix)] + suffix
+					if not db.execute("SELECT 1 FROM runs WHERE folded=?", (label.casefold(),)).fetchone():
+						break
+					index += 1
+				db.execute("INSERT INTO runs VALUES(?,?,?,0,?)",
+					(uuid4().hex, label, label.casefold(), json.dumps(data)))
+				fresh = _empty()
+				for key in ("interval", "kit"):
+					if key in data:
+						fresh[key] = data[key]
+				for row in fresh.get("kit", []):
+					row["done"] = False
+				fresh["previous_run"] = label
+				data = fresh
+			data["ignored_session" if ended else "live_session"] = session
+			db.execute("""INSERT INTO runs VALUES(?,?,?,1,?)
+				ON CONFLICT(id) DO UPDATE SET data=excluded.data""",
+				(self._id, self.name, self.name.casefold(), json.dumps(data)))
+
 	def reset(self, name=None):
 		name = self.name if name is None else _name(name)
 		key = uuid4().hex

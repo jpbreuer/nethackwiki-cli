@@ -198,12 +198,14 @@ def _launch(opts, args, wiki):
 		split.start(opts.split, args, wiki, tracker.state_path(wiki), runs.name, manual=manual)
 	if layout:
 		if not manual:
-			env.update(NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version)
+			env.update(NHWIKI_LIVE=runs.name, NHWIKI_LIVE_AUTO="1", NHWIKI_RULES=version,
+				NHWIKI_STATE=str(runs.path.resolve()))
 		return os.execve(layout, [layout, binary, *game], env)
 	if custom:
 		publisher = None
 		if not manual:
 			publisher = live.Publisher(runs.name, auto=True)
+			publisher.runs = runs
 			publisher.rules = version
 		grid = adaptive.ROWS, adaptive.COLS
 		pane = adaptive.Pane(pyte.Screen(*reversed(grid)), publisher)
@@ -211,6 +213,7 @@ def _launch(opts, args, wiki):
 	if manual:
 		return os.execv(binary, [binary, *game])
 	observer = Observer(pyte, runs.name)
+	observer.publisher.runs = runs
 	observer.publisher.rules = version
 	code = terminal.run([binary, *game], observer)
 	if observer.error:

@@ -379,6 +379,16 @@ and 3.6 rules, including Knight jumping. They cannot confirm temporary
 suppression, polymorph effects or properties gained from food. If the
 version is unknown, only shared grants appear.
 
+### Starting another live run
+
+When nhwiki recognizes a final death report or a confirmed quit, it moves
+the character record to **Characters** under a name like `Hero (run 1)`.
+The original profile starts clean with the same unchecked kit and prayer
+interval. Old notes, bookmarks, meals and checks stay in the archive.
+If the final screen was missed, a new character greeting can also trigger
+this change. Saving and restoring a game keeps the same record.
+Manual tracking still uses `new NAME` or `reset`.
+
 ### Live dashboard
 
 Start `nhwiki play --live` and look for the dashboard on the right. In the

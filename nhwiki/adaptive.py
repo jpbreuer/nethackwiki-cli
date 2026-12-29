@@ -70,10 +70,37 @@ def string(row):
 	return "".join(c.data for c in row)
 
 
+def tombstone_bounds(rows):
+	"""Find the death report even when curses mixes ASCII and line drawing."""
+	for y in range(2, len(rows) - 2):
+		if "REST" not in rows[y] or "IN" not in rows[y+1] or "PEACE" not in rows[y+2]:
+			continue
+		center = rows[y].find("REST") + 2
+		# Use the repeated vertical sides. The horizontal rules may be
+		# broken where the report crosses the map and inventory dividers.
+		edges = [x for x in range(COLS)
+			if all(rows[j][x] in "│|" for j in (y, y+1, y+2))]
+		left = max((x for x in edges if x < center), default=-1)
+		right = min((x for x in edges if x > center), default=COLS)
+		if left < 0 or right >= COLS or right-left < 20:
+			continue
+		top, bottom = y, y+2
+		while top > 0 and rows[top][left] in "│|" and rows[top][right] in "│|":
+			top -= 1
+		while bottom < ROWS-1 and rows[bottom][left] in "│|" and rows[bottom][right] in "│|":
+			bottom += 1
+		if bottom - top >= 12:
+			return left, top, right+1, bottom+1
+	return None
+
+
 def menu_bounds(rows):
 	"""Find an actual curses overlay, ignoring the four permanent windows."""
+	tomb = tombstone_bounds(rows)
+	if tomb:
+		return tomb
 	for y, row in enumerate(rows):
-		for top in re.finditer("┌─+┐", row):
+		for top in re.finditer("┌[─-]+┐", row):
 			x, end = top.span()
 			if (x, end) == (0, 82) and y in (0, MSG + 2, ROWS - 4):
 				continue
@@ -81,7 +108,7 @@ def menu_bounds(rows):
 				continue
 			bottom = "└" + "─" * (end - x - 2) + "┘"
 			for j in range(y + 2, len(rows)):
-				if rows[j][x:end] == bottom:
+				if rows[j][x:end].replace("-", "─") == bottom:
 					return x, y, end, j + 1
 	return None
 
@@ -485,7 +512,8 @@ class Pane:
 		strings = [string(row) for row in lines]
 		bounds = menu_bounds(strings)
 		playing = bounds is None and game_grid(strings)
-		if playing != self.in_game:
+		if playing != self.in_game or bounds != getattr(self, "bounds", None):
+			self.bounds = bounds
 			self.offset = 0
 			reset = True
 		self.in_game = playing

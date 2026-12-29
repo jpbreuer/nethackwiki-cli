@@ -117,6 +117,16 @@ def record(data, tick, kind, value):
 
 
 def ingest(runs, state):
+	session = state.get("session")
+	if session and state.get("started") and not state.get("ended"):
+		before = runs.snapshot()
+		if before.get("live_session") != session and before.get("ignored_session") != session:
+			runs.live_boundary(session, False)
+	if session and state.get("ended"):
+		if runs.snapshot().get("ignored_session") != session:
+			ingest(runs, dict(state, ended=False, started=False))
+			runs.live_boundary(session, True)
+		return
 	batch = state.get("events", [])
 	bags = state.get("bags",{})
 	end = max([batch[-1][0] if batch else 0, *[bag[0] for bag in bags.values()]])
@@ -131,6 +141,8 @@ def ingest(runs, state):
 	if state["session"] == snapshot.get("ignored_session") or cursor(snapshot) >= end:
 		return
 	with runs._edit() as data:
+		if data.get("ignored_session") == session:
+			return
 		last = cursor(data)
 		for seq, tick, kind, value in batch:
 			if seq > last:

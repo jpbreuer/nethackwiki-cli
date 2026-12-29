@@ -71,6 +71,9 @@ def turn(stats):
 
 class Monitor:
 	def __init__(self):
+		self.restored = False
+		self.started = False
+		self.ended = False
 		self.session = uuid4().hex
 		self.seq = 0
 		self.events = []
@@ -95,6 +98,20 @@ class Monitor:
 			line = row[1:81] if row.startswith(("│", "|", "x")) else row[:80]
 			rows.append(line.strip(" │|"))
 		text = " ".join(" ".join(rows).split())
+		# A saved game has a distinct "welcome back" greeting. Never
+		# treat a reconnect, a low HP reading or a life save as death.
+		if "welcome back to NetHack" in text:
+			self.restored = True
+		if not self.restored and "welcome to NetHack!" in text and "You are " in text and now in (None, 1):
+			self.started = True
+		if ("Do you want to see what you had when you died?" in text
+				or "Do you want to see what you had when you quit?" in text
+				or ("Do you want your possessions identified?" in text
+					and any(re.search(r"\bHP:\s*0\(", line) for line in stats))
+				or any("hit points when you died." in line for line in lines)
+				or (any("REST" in line for line in lines) and any("PEACE" in line for line in lines)
+					and any("You died in " in line for line in lines))):
+			self.ended = True
 		# A centered #conduct dialog may extend into the inventory column.
 		if any("Voluntary challenges:" in row for row in lines):
 			text = " ".join(" ".join(lines).split())
@@ -155,7 +172,7 @@ class Monitor:
 
 	def payload(self):
 		return dict(
-			session=self.session,
+			session=self.session, started=self.started, ended=self.ended,
 			events=self.events.copy(),
 			sightings=self.sightings,
 			bags=self.bags.copy(),

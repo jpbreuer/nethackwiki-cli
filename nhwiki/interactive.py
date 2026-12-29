@@ -193,7 +193,17 @@ class Browser:
 			return False
 		data = live.read(self.runs.name)
 		current = data if self.watching or data.get("auto") is True else {}
+		if current.get("ended"):
+			companion.ingest(self.runs, current)
+			current = {}
 		if current == self.observed:
+			# The entire end screen can pass between polls.
+			if not current and getattr(self, "menu", None):
+				last = self.runs.snapshot().get("ignored_session")
+				if last != getattr(self, "last_finished", None):
+					self.last_finished = last
+					self.refresh_bookmarks()
+					return True
 			return False
 		if current and current.get("session") and self.runs.snapshot().get("ignored_session")==current["session"]:
 			current = {}
@@ -206,6 +216,8 @@ class Browser:
 			if lost:
 				self.notify("Check gear · no visible source of " + ", ".join(lost))
 		companion.ingest(self.runs,current)
+		if current.get("session") != self.observed.get("session"):
+			self.refresh_bookmarks()
 		self.observed = current
 		return True
 

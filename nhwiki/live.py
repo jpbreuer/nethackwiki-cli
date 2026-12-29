@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import tempfile
+import sqlite3
 from pathlib import Path
 
 
@@ -44,6 +45,8 @@ def read(name):
 		for field in ("stats","items","equipped"):
 			if not isinstance(data.get(field),list) or not all(isinstance(v,str) and v.isprintable() for v in data[field]):
 				return {}
+		if any(type(data.get(k, False)) is not bool for k in ("ended", "started")):
+			return {}
 		if "events" in data:
 			if not isinstance(data.get("session"), str) or not isinstance(data["events"], list):
 				return {}
@@ -80,6 +83,7 @@ def read(name):
 
 class Publisher:
 	def __init__(self,name,*,auto=False):
+		self.runs = None
 		self.auto=auto
 		self.identity=None
 		self.monitor=Monitor()
@@ -92,6 +96,16 @@ class Publisher:
 		data.update(self.monitor.payload())
 		if self.identity:
 			data.update(race=self.identity[0], role=self.identity[1], rules=self.rules)
+		# Persist transitions before publishing. The reader can miss a short
+		# final frame if the game exits between two polls.
+		if self.runs is not None and any(data.get(k) and not (self.last or {}).get(k)
+				for k in ("started", "ended")):
+			from .companion import ingest
+			try:
+				ingest(self.runs, data)
+			except (sqlite3.Error, ValueError, OSError):
+				# The reader can retry. A locked tracker must not stop play.
+				pass
 		if data==self.last:
 			return
 		self.file.parent.mkdir(mode=0o700,parents=True,exist_ok=True)

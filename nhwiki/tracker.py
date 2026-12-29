@@ -144,6 +144,8 @@ def panel(runs: Runs, kind, observed=None, db=None, width=80):
 				if key in ("prayers", "dungeon", "genocides", "conducts")]
 			choices = choices[:6] + [key for key, _ in entries]
 			lines = lines[:6] + [f"[{i}] {label}" for i, (_, label) in enumerate(entries, 7)] + lines[len(PANELS):]
+		if data.get("previous_run"):
+			lines += ["", "Previous run saved under Characters · " + data["previous_run"]]
 		if data["notes"]:
 			lines += ["", "Latest note", "  " + data["notes"][-1].replace("\n", "\n  ")]
 		lines += ["", "Type note TEXT to add a note. Type new NAME to keep this run.",
